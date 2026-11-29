@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Temporary photos taken with the system camera before being imported -->
+    <cache-path
+        name="camera"
+        path="camera/" />
+</paths>

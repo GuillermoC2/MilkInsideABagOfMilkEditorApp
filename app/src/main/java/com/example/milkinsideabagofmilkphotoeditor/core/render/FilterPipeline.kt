@@ -1,0 +1,147 @@
+package com.example.milkinsideabagofmilkphotoeditor.core.render
+
+import android.opengl.GLES30
+import com.example.milkinsideabagofmilkphotoeditor.core.gl.FullscreenQuad
+import com.example.milkinsideabagofmilkphotoeditor.core.gl.GlFramebuffer
+import com.example.milkinsideabagofmilkphotoeditor.core.gl.GlProgram
+import com.example.milkinsideabagofmilkphotoeditor.core.gl.GlTexture
+import com.example.milkinsideabagofmilkphotoeditor.core.gl.ShaderLibrary
+import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterDefinition
+import com.example.milkinsideabagofmilkphotoeditor.filters.model.PassScale
+import com.example.milkinsideabagofmilkphotoeditor.filters.model.SampleFilter
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Executes the passes of a [FilterDefinition] on the current GL context.
+ * Generic: it knows nothing about specific filters, it only uploads built-in uniforms plus one
+ * float uniform per filter parameter. Must only be used on its GL thread.
+ */
+class FilterPipeline(private val shaders: ShaderLibrary) {
+    private val quad = FullscreenQuad()
+    private val programs = HashMap<String, GlProgram>()
+    private val targets = ArrayList<GlFramebuffer?>()
+
+    /**
+     * Renders [filter] applied to [source] at [outWidth]×[outHeight].
+     * @param flipForReadback render the last pass upside down so `readBitmap()` gets Bitmap row order.
+     * @return framebuffer with the result. Owned by the pipeline; valid until the next call.
+     */
+    fun render(
+        source: GlTexture,
+        filter: FilterDefinition,
+        values: Map<String, Float>,
+        outWidth: Int,
+        outHeight: Int,
+        seed: Float = DEFAULT_SEED,
+        flipForReadback: Boolean = false,
+    ): GlFramebuffer {
+        val refScale = min(outWidth, outHeight) / REFERENCE_SHORT_SIDE
+        var prev = source
+        var blockPx = 1f
+        val last = filter.passes.lastIndex
+
+        filter.passes.forEachIndexed { index, pass ->
+            var w = outWidth
+            var h = outHeight
+            val scale = pass.scale
+            if (scale is PassScale.Pixelated) {
+                val size = values[scale.paramId] ?: filter.param(scale.paramId)?.default ?: 0f
+                val requested = max(1f, size * refScale)
+                w = max(1, ceil(outWidth / requested).toInt())
+                h = max(1, ceil(outHeight / requested).toInt())
+                // Real block size after rounding, so later passes align exactly to the blocks.
+                blockPx = outWidth.toFloat() / w
+            }
+
+            val target = target(index, w, h)
+            target.bind()
+            val program = program(pass.fragmentShader)
+            program.use()
+
+            source.bind(0)
+            program.setInt("uSource", 0)
+            prev.bind(1)
+            program.setInt("uPrev", 1)
+            program.setVec2("uSourceSize", source.width.toFloat(), source.height.toFloat())
+            program.setVec2("uResolution", w.toFloat(), h.toFloat())
+            program.setVec2("uOutSize", outWidth.toFloat(), outHeight.toFloat())
+            program.setFloat("uRefScale", refScale)
+            program.setFloat("uBlockPx", blockPx)
+            program.setFloat("uSeed", seed)
+            program.setFloat("uFlipY", if (flipForReadback && index == last) -1f else 1f)
+            for (p in filter.params) program.setFloat(p.uniform, values[p.id] ?: p.default)
+
+            quad.draw()
+            target.texture.setFilter(linear = pass.outputFilter == SampleFilter.LINEAR)
+            prev = target.texture
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        return targets[last]!!
+    }
+
+    /**
+     * Draws [result] into the default framebuffer (the window) inside [rect], with the
+     * before/after comparison applied. [rect] uses top-left origin like Android views.
+     */
+    fun present(
+        result: GlFramebuffer,
+        source: GlTexture,
+        rect: FitRect,
+        viewWidth: Int,
+        viewHeight: Int,
+        split: Float,
+        originalMix: Float,
+    ) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, viewWidth, viewHeight)
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        GLES30.glViewport(rect.left, viewHeight - rect.bottom, rect.width, rect.height)
+
+        val program = program(ShaderLibrary.PRESENT)
+        program.use()
+        source.bind(0)
+        program.setInt("uSource", 0)
+        result.texture.bind(1)
+        program.setInt("uPrev", 1)
+        program.setFloat("uSplit", split)
+        program.setFloat("uOriginalMix", originalMix)
+        program.setFloat("uFlipY", 1f)
+        quad.draw()
+    }
+
+    /** Frees the intermediate targets (e.g. after a large export). */
+    fun trimTargets() {
+        targets.forEach { it?.release() }
+        targets.clear()
+    }
+
+    fun release() {
+        trimTargets()
+        programs.values.forEach { it.release() }
+        programs.clear()
+        quad.release()
+    }
+
+    private fun program(fragment: String): GlProgram = programs.getOrPut(fragment) {
+        GlProgram(shaders.source(ShaderLibrary.VERTEX), shaders.source(fragment), fragment)
+    }
+
+    private fun target(index: Int, width: Int, height: Int): GlFramebuffer {
+        while (targets.size <= index) targets.add(null)
+        val existing = targets[index]
+        if (existing != null && existing.width == width && existing.height == height) return existing
+        existing?.release()
+        return GlFramebuffer(width, height).also { targets[index] = it }
+    }
+
+    companion object {
+        /** Effects sized in "pixels" are defined at this short-side resolution. */
+        const val REFERENCE_SHORT_SIDE = 1080f
+
+        /** Fixed seed so grain is identical in preview, thumbnails and export. */
+        const val DEFAULT_SEED = 7f
+    }
+}

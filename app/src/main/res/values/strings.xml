@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Milk Photo Editor</string>
+
+    <!-- Home / internal gallery -->
+    <string name="home_title">milk</string>
+    <plurals name="home_subtitle">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
+    <string name="home_empty">Aún no hay fotos.\nElige una de la galería o haz una con la cámara.</string>
+    <string name="importing">Importando…</string>
+    <string name="import_error">No se pudo abrir la imagen</string>
+    <string name="no_camera">No hay ninguna app de cámara disponible</string>
+    <string name="delete_title">¿Eliminar foto?</string>
+    <string name="delete_message">Se borrará de la galería interna. Las fotos ya exportadas no se tocan.</string>
+
+    <!-- Editor -->
+    <string name="hold_to_compare">Mantén pulsado para ver el original</string>
+    <string name="exporting">Exportando…</string>
+    <string name="export_done">Guardada en la galería del dispositivo</string>
+    <string name="export_error">No se pudo exportar</string>
+    <string name="permission_needed">Hace falta permiso para guardar en la galería</string>
+    <string name="load_error">No se pudo cargar el proyecto</string>
+
+    <!-- Actions -->
+    <string name="action_gallery">Galería</string>
+    <string name="action_camera">Cámara</string>
+    <string name="action_back">Atrás</string>
+    <string name="action_undo">Deshacer</string>
+    <string name="action_redo">Rehacer</string>
+    <string name="action_compare">Comparar</string>
+    <string name="action_export">Exportar</string>
+    <string name="action_reset">Restablecer</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_cancel">Cancelar</string>
+</resources>

@@ -1,0 +1,56 @@
+# Milk Photo Editor
+
+Android photo editor (Kotlin + Jetpack Compose) with real-time GPU filters (OpenGL ES 3.0).
+
+## Architecture
+
+```
+core/gl/         EGL context, shader programs, textures, framebuffers
+core/render/     FilterPipeline (runs a filter's passes), PreviewRenderer (TextureView, live),
+                 OffscreenRenderer (thumbnails + full-resolution export)
+core/image/      ImageLoader (decode + EXIF + 4096 px cap), ImageExporter (MediaStore)
+filters/model/   FilterDefinition, FilterParam, EditState, EditHistory  ← filters are pure data
+filters/library/ MilkPipeline (shared look), MilkInsideFilter, MilkOutsideFilter, FilterRegistry
+data/project/    Internal gallery: one folder per photo (original.jpg, edit.json, thumb.jpg)
+ui/theme/        Design tokens (colours, type, shapes, spacing)   ← restyle the app here
+ui/motion/       MotionTokens + navigation/shared-element transitions ← retune animations here
+ui/components/   Custom slider, buttons, filter carousel
+ui/home, ui/editor, ui/navigation
+assets/shaders/  GLSL: fullscreen.vert, palette_prep.frag, palette_map.frag, present.frag
+tools/filter_fit/ MilkRender.ps1: CPU port of the palette shaders to tune defaults on a PC
+```
+
+Preview, thumbnails and export all go through the same `FilterPipeline`, so the export
+looks exactly like the preview. Effect sizes (pixel size, grain, sharpen radius) are expressed in
+pixels at a 1080p reference (`uRefScale`), so they look the same at any resolution.
+
+## Adding a filter
+
+1. **Same pipeline, new look:** create a `FilterDefinition` with
+   `passes = MilkPipeline.passes` and `params = MilkPipeline.params(MilkDefaults(...))`.
+2. **New effect:** write a `.frag` in `assets/shaders/`, declare one `uniform float` per
+   parameter, and list the params (`FilterParam(id, label, group, uniform, min, max, default)`).
+3. Add it to `FilterRegistry.all`.
+
+The slider UI, persistence, undo/redo and export all come from the definition.
+`FilterRegistryTest` checks that every parameter's uniform exists in the shaders (and the other way round).
+
+## The Milk look
+
+Both filters reduce the photo to a **3 colour palette** by thresholding luminance (measured on
+`references/`): Milk Inside `#000000 #66001F #890092` (pixelated, Bayer dither), Milk Outside
+`#000000 #5B233C #CB2B2B` (full resolution, noise dither). Thresholds: Inside 0.28 / 0.68,
+Outside 0.27 / 0.76. Exports are PNG so the palette stays exact.
+
+Tune on a PC without building the app:
+
+```
+powershell tools/filter_fit/MilkRender.ps1 -In photo.jpg -Out out.png -Preset inside -Set thresholdLight=0.7
+```
+
+## Build & test
+
+```
+./gradlew assembleDebug
+./gradlew testDebugUnitTest
+```
