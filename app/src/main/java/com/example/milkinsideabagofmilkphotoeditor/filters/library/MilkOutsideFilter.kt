@@ -1,6 +1,7 @@
 package com.example.milkinsideabagofmilkphotoeditor.filters.library
 
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterDefinition
+import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterUiTheme
 
 /**
  * "Milk Outside": black / plum / salmon red palette, full resolution with noise dither.
@@ -32,5 +33,11 @@ val MilkOutsideFilter = FilterDefinition(
             smooth = 0.25f,
         )
     ),
-    accentArgb = 0xFFCB2B2B,
+    theme = FilterUiTheme(
+        accent = 0xFFCB2B2B,       // palette light colour
+        accentMuted = 0xFF5B233C,  // palette mid colour
+        background = 0xFF150A0F,   // very dark plum / wine
+        surface = 0xFF26111A,
+        surfaceHigh = 0xFF351823,
+    ),
 )

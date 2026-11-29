@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -47,11 +45,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.milkinsideabagofmilkphotoeditor.R
 import com.example.milkinsideabagofmilkphotoeditor.appContainer
+import com.example.milkinsideabagofmilkphotoeditor.ui.components.DitherEdge
 import com.example.milkinsideabagofmilkphotoeditor.ui.components.FilterCarousel
+import com.example.milkinsideabagofmilkphotoeditor.ui.components.PixelLoader
 import com.example.milkinsideabagofmilkphotoeditor.ui.components.MilkIconButton
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.MotionTokens
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.MilkTheme
-import com.example.milkinsideabagofmilkphotoeditor.ui.theme.ProvideAccent
+import com.example.milkinsideabagofmilkphotoeditor.ui.theme.ProvideFilterColors
 import kotlinx.coroutines.delay
 
 /** Entry point from navigation: wires the ViewModel, permissions and one-off events. */
@@ -119,13 +119,20 @@ private fun EditorScreen(
     onExport: () -> Unit,
     actions: EditorActions,
 ) {
-    // The whole editor re-tints to the accent of the selected filter.
-    val accent by animateColorAsState(
-        Color(state.filter.accentArgb), MotionTokens.emphasized(MotionTokens.Duration.EXTRA_LONG), label = "accent",
-    )
+    // The whole editor (backgrounds, sliders, tabs, buttons) re-tints to the selected filter.
+    val theme = state.filter.theme
+    @Composable
+    fun animated(argb: Long, label: String): Color = animateColorAsState(
+        Color(argb), MotionTokens.emphasized(MotionTokens.Duration.EXTRA_LONG), label = label,
+    ).value
+    val accent = animated(theme.accent, "accent")
+    val accentMuted = animated(theme.accentMuted, "accentMuted")
+    val background = animated(theme.background, "background")
+    val surface = animated(theme.surface, "surface")
+    val surfaceHigh = animated(theme.surfaceHigh, "surfaceHigh")
     var splitMode by rememberSaveable { mutableStateOf(false) }
 
-    ProvideAccent(accent) {
+    ProvideFilterColors(accent, accentMuted, background, surface, surfaceHigh) {
         Box(Modifier.fillMaxSize().background(MilkTheme.colors.background)) {
             Column(Modifier.fillMaxSize()) {
                 TopBar(
@@ -136,6 +143,8 @@ private fun EditorScreen(
                     onBack = onBack,
                     onUndo = actions::undo,
                     onRedo = actions::redo,
+                    canReset = state.values != state.filter.defaults(),
+                    onReset = actions::resetFilter,
                     onToggleSplit = { splitMode = !splitMode },
                     onExport = onExport,
                     modifier = Modifier.statusBarsPadding(),
@@ -161,10 +170,7 @@ private fun EditorScreen(
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                     if (state.isLoading) {
-                        CircularProgressIndicator(
-                            color = MilkTheme.colors.accent,
-                            modifier = Modifier.align(Alignment.Center).size(32.dp),
-                        )
+                        PixelLoader(Modifier.align(Alignment.Center))
                     }
                     if (state.loadFailed) {
                         Text(
@@ -176,14 +182,14 @@ private fun EditorScreen(
                     }
                 }
 
-                // Bottom sheet-like control area
+                // Control area: a dithered edge fades the preview into the panel (pixel "gradient").
+                DitherEdge(MilkTheme.colors.surface, Modifier.padding(top = MilkTheme.spacing.s))
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                         .background(MilkTheme.colors.surface)
                         .navigationBarsPadding()
-                        .padding(top = MilkTheme.spacing.l),
+                        .padding(top = MilkTheme.spacing.s),
                 ) {
                     FilterCarousel(
                         filters = state.filters,
@@ -200,7 +206,6 @@ private fun EditorScreen(
                         onValueChange = actions::changeParam,
                         onValueChangeFinished = actions::finishParamChange,
                         onResetParam = actions::resetParam,
-                        onResetAll = actions::resetFilter,
                     )
                 }
             }
@@ -221,6 +226,8 @@ private fun TopBar(
     onBack: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    canReset: Boolean,
+    onReset: () -> Unit,
     onToggleSplit: () -> Unit,
     onExport: () -> Unit,
     modifier: Modifier = Modifier,
@@ -231,6 +238,7 @@ private fun TopBar(
     ) {
         MilkIconButton(R.drawable.ic_back, stringResource(R.string.action_back), onBack)
         Spacer(Modifier.weight(1f))
+        MilkIconButton(R.drawable.ic_reset, stringResource(R.string.action_reset), onReset, enabled = canReset)
         MilkIconButton(R.drawable.ic_undo, stringResource(R.string.action_undo), onUndo, enabled = canUndo)
         MilkIconButton(R.drawable.ic_redo, stringResource(R.string.action_redo), onRedo, enabled = canRedo)
         MilkIconButton(
@@ -246,9 +254,7 @@ private fun TopBar(
         ) { exporting ->
             if (exporting) {
                 Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = MilkTheme.colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp),
-                    )
+                    PixelLoader(block = 5.dp)
                 }
             } else {
                 MilkIconButton(R.drawable.ic_export, stringResource(R.string.action_export), onExport)

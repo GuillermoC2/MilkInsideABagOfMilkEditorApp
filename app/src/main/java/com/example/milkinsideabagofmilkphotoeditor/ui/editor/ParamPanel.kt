@@ -36,14 +36,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.example.milkinsideabagofmilkphotoeditor.R
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterDefinition
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.ParamGroup
-import com.example.milkinsideabagofmilkphotoeditor.ui.components.MilkIconButton
 import com.example.milkinsideabagofmilkphotoeditor.ui.components.ParamSlider
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.MotionTokens
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.MilkTheme
@@ -62,27 +59,15 @@ fun ParamPanel(
     onValueChange: (paramId: String, value: Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     onResetParam: (paramId: String) -> Unit,
-    onResetAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(start = MilkTheme.spacing.l, end = MilkTheme.spacing.s),
-        ) {
-            GroupTabs(
-                groups = filter.groups(),
-                selected = selectedGroup,
-                onSelect = onGroupSelected,
-                modifier = Modifier.weight(1f),
-            )
-            MilkIconButton(
-                icon = R.drawable.ic_reset,
-                contentDescription = stringResource(R.string.action_reset),
-                onClick = onResetAll,
-                enabled = values != filter.defaults(),
-            )
-        }
+        GroupTabs(
+            groups = filter.groups(),
+            selected = selectedGroup,
+            onSelect = onGroupSelected,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = MilkTheme.spacing.m),
+        )
         Spacer(Modifier.height(MilkTheme.spacing.s))
 
         Box(Modifier.fillMaxWidth().height(PANEL_HEIGHT)) {
@@ -118,7 +103,7 @@ fun ParamPanel(
     }
 }
 
-/** Text tabs with a pill indicator that slides (spring) to the selected one. */
+/** Pixel text tabs with a block indicator (filter's muted colour) that slides to the selected one. */
 @Composable
 private fun GroupTabs(
     groups: List<ParamGroup>,
@@ -141,13 +126,13 @@ private fun GroupTabs(
                     .width(with(density) { w.toDp() })
                     .height(TAB_HEIGHT)
                     .clip(MilkTheme.shapes.pill)
-                    .background(MilkTheme.colors.accent.copy(alpha = 0.2f)),
+                    .background(MilkTheme.colors.accentMuted),
             )
         }
         Row {
             groups.forEach { group ->
                 val color by animateColorAsState(
-                    if (group == selected) MilkTheme.colors.accent else MilkTheme.colors.contentMuted,
+                    if (group == selected) MilkTheme.colors.content else MilkTheme.colors.contentMuted,
                     MotionTokens.emphasized(), label = "tabColor",
                 )
                 Box(
@@ -157,14 +142,14 @@ private fun GroupTabs(
                         .height(TAB_HEIGHT)
                         .clip(MilkTheme.shapes.pill)
                         .clickable(role = Role.Tab) { onSelect(group) }
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = 9.dp),
                 ) {
-                    Text(group.label, style = MilkTheme.typography.label, color = color)
+                    Text(group.label, style = MilkTheme.typography.tab, color = color)
                 }
             }
         }
     }
 }
 
-private val TAB_HEIGHT = 34.dp
+private val TAB_HEIGHT = 40.dp
 private val PANEL_HEIGHT = 236.dp

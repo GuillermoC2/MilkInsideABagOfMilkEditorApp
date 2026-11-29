@@ -11,6 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -36,7 +38,8 @@ fun ParamSlider(
     val haptics = LocalHapticFeedback.current
     val isDefault = value == param.default
     val valueColor by animateColorAsState(
-        if (isDefault) MilkTheme.colors.contentMuted else MilkTheme.colors.accent,
+        // Accent lightened so dark palette colours stay readable as text.
+        if (isDefault) MilkTheme.colors.contentMuted else lerp(MilkTheme.colors.accent, Color.White, 0.45f),
         MotionTokens.emphasized(), label = "valueColor",
     )
     val style = remember(param) {
@@ -49,7 +52,7 @@ fun ParamSlider(
     val defaultFraction = param.fraction(param.default)
 
     Column(modifier.padding(horizontal = MilkTheme.spacing.l)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 2.dp)) {
             Text(param.label, style = MilkTheme.typography.label, color = MilkTheme.colors.content)
             Spacer(Modifier.weight(1f))
             Text(param.format(value), style = MilkTheme.typography.value, color = valueColor)

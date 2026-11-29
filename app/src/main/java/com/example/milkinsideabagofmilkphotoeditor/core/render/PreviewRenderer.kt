@@ -6,7 +6,9 @@ import android.opengl.EGLSurface
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
+import android.view.Choreographer
 import android.view.TextureView
 import com.example.milkinsideabagofmilkphotoeditor.core.gl.EglCore
 import com.example.milkinsideabagofmilkphotoeditor.core.gl.GlTexture
@@ -23,6 +25,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * [FrameParams] snapshot and queue one redraw (redraws coalesce, so dragging a slider
  * at 120 Hz never piles up work). The GL context lives as long as this object, so the photo
  * texture survives the TextureView being detached/reattached (e.g. during animations).
+ *
+ * Switching to another filter plays a glitch/pixel transition (transition_glitch.frag) from the
+ * last frame of the old filter to the new one, animated on the GL thread's Choreographer.
  */
 class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceTextureListener {
 
@@ -44,6 +49,9 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
     /** Invoked on the main thread once the first frame of a newly set image is on screen. */
     var onFirstFrame: (() -> Unit)? = null
 
+    /** Duration of the filter-change transition; 0 disables it. */
+    @Volatile var transitionMillis: Long = 500L
+
     // ---- GL thread state ----
     private var egl: EglCore? = null
     private var pbuffer: EGLSurface? = null
@@ -53,6 +61,11 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
     private var viewWidth = 0
     private var viewHeight = 0
     private var firstFrameDelivered = false
+    private var lastFilterId: String? = null
+    private var transitionStart = NO_TRANSITION
+    private var transitionSeed = 0f
+    private var choreographer: Choreographer? = null
+    private var animationFrameScheduled = false
 
     init {
         glHandler.post {
@@ -72,6 +85,8 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
             source?.release()
             source = GlTexture.fromBitmap(bitmap, mipmaps = true)
             firstFrameDelivered = false
+            lastFilterId = null // a new photo appears without transition
+            transitionStart = NO_TRANSITION
             drawFrame()
         }
     }
@@ -173,7 +188,26 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
         if (rect.isEmpty) return
         try {
             core.makeCurrent(w)
-            val result = pipe.render(src, filter, params.values, rect.width, rect.height)
+            val now = SystemClock.uptimeMillis()
+            val previousFilter = lastFilterId
+            if (previousFilter != null && previousFilter != filter.id && transitionMillis > 0 &&
+                pipe.snapshotLastOutput()
+            ) {
+                transitionStart = now
+                transitionSeed = (now % 997L).toFloat()
+            }
+            lastFilterId = filter.id
+
+            var result = pipe.render(src, filter, params.values, rect.width, rect.height)
+            if (transitionStart != NO_TRANSITION) {
+                val progress = (now - transitionStart).toFloat() / transitionMillis
+                if (progress >= 1f) {
+                    transitionStart = NO_TRANSITION
+                } else {
+                    result = pipe.transition(result, progress, transitionSeed)
+                    scheduleAnimationFrame()
+                }
+            }
             pipe.present(result, src, rect, viewWidth, viewHeight, params.split, params.originalMix)
             core.swapBuffers(w)
         } catch (t: Throwable) {
@@ -186,7 +220,19 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
         }
     }
 
+    /** Redraws on the next vsync while a transition is running (GL thread). */
+    private fun scheduleAnimationFrame() {
+        if (animationFrameScheduled) return
+        animationFrameScheduled = true
+        val c = choreographer ?: Choreographer.getInstance().also { choreographer = it }
+        c.postFrameCallback {
+            animationFrameScheduled = false
+            drawFrame()
+        }
+    }
+
     private companion object {
         const val TAG = "PreviewRenderer"
+        const val NO_TRANSITION = -1L
     }
 }
