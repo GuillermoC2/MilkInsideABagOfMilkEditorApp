@@ -50,7 +50,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -70,7 +74,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.example.milkinsideabagofmilkphotoeditor.R
 import com.example.milkinsideabagofmilkphotoeditor.data.project.ProjectSummary
+import com.example.milkinsideabagofmilkphotoeditor.ui.components.DitherEdge
 import com.example.milkinsideabagofmilkphotoeditor.ui.components.MilkPillButton
+import com.example.milkinsideabagofmilkphotoeditor.ui.components.PixelLoader
+import com.example.milkinsideabagofmilkphotoeditor.ui.components.pixelShadow
 import com.example.milkinsideabagofmilkphotoeditor.ui.components.pressScale
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.MotionTokens
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.SharedKeys
@@ -190,17 +197,16 @@ private fun HomeScreen(
             }
         }
 
-        // Bottom actions over a fade so the grid scrolls underneath.
+        // Bottom actions over a dithered fade so the grid scrolls underneath.
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        DitherEdge(MilkTheme.colors.background, rows = 6)
         Row(
             horizontalArrangement = Arrangement.spacedBy(spacing.m),
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(listOf(Color.Transparent, MilkTheme.colors.background.copy(alpha = 0.95f)))
-                )
+                .background(MilkTheme.colors.background)
                 .navigationBarsPadding()
-                .padding(horizontal = spacing.l, vertical = spacing.l),
+                .padding(start = spacing.l, end = spacing.l, top = spacing.xs, bottom = spacing.l),
         ) {
             MilkPillButton(
                 text = stringResource(R.string.action_gallery),
@@ -217,6 +223,7 @@ private fun HomeScreen(
                 enabled = !importing,
                 modifier = Modifier.weight(1f),
             )
+        }
         }
 
         ImportingOverlay(visible = importing)
@@ -237,6 +244,7 @@ private fun HomeScreen(
                 TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.action_cancel)) }
             },
             containerColor = MilkTheme.colors.surfaceHigh,
+            shape = MilkTheme.shapes.large,
         )
     }
 }
@@ -244,10 +252,13 @@ private fun HomeScreen(
 @Composable
 private fun Header(count: Int) {
     Column(Modifier.padding(top = 28.dp, bottom = 20.dp, start = 4.dp)) {
+        val px = with(LocalDensity.current) { MilkTheme.shapes.pixel.toPx() }
         Text(
             stringResource(R.string.home_title),
             style = MilkTheme.typography.display.copy(
-                brush = Brush.linearGradient(listOf(MilkPalette.Purple, MilkPalette.Salmon)),
+                color = lerp(MilkPalette.Purple, Color.White, 0.2f),
+                // Two-tone 8-bit title: hard shadow in the Milk Outside red.
+                shadow = Shadow(MilkPalette.Salmon, Offset(px, px), blurRadius = 0f),
             ),
         )
         Text(
@@ -297,8 +308,10 @@ private fun ProjectTile(
             .aspectRatio(ratio)
             .pressScale(interaction, 0.95f)
             .sharedBoundsIfAvailable(SharedKeys.projectImage(project.id))
+            .pixelShadow(MilkTheme.shapes.medium, MilkTheme.colors.shadow)
             .clip(MilkTheme.shapes.medium)
             .background(MilkTheme.colors.surfaceHigh)
+            .border(MilkTheme.shapes.pixel, MilkTheme.colors.outline, MilkTheme.shapes.medium)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
@@ -314,24 +327,12 @@ private fun ProjectTile(
 @Composable
 private fun ImportingOverlay(visible: Boolean) {
     AnimatedVisibility(visible, enter = fadeIn(MotionTokens.enter()), exit = fadeOut(MotionTokens.exit())) {
-        val pulse = rememberInfiniteTransition(label = "pulse")
-        val scale by pulse.animateFloat(
-            0.7f, 1.15f,
-            infiniteRepeatable(tween(700, easing = MotionTokens.Easings.Standard), RepeatMode.Reverse),
-            label = "scale",
-        )
         Box(
             Modifier.fillMaxSize().background(MilkTheme.colors.scrim),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier
-                        .size(28.dp)
-                        .graphicsLayer { scaleX = scale; scaleY = scale }
-                        .clip(MilkTheme.shapes.pill)
-                        .background(Brush.linearGradient(listOf(MilkPalette.Purple, MilkPalette.Salmon))),
-                )
+                PixelLoader(block = 12.dp)
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.importing), style = MilkTheme.typography.label, color = MilkTheme.colors.content)
             }

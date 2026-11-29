@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,10 @@ fun Modifier.pressScale(interaction: MutableInteractionSource, pressedScale: Flo
     return graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
+/**
+ * Pixel icon button. Pressing pushes it down onto its hard shadow (no smooth scaling: pixels
+ * snap). [active] fills it with the accent colour (e.g. compare mode on).
+ */
 @Composable
 fun MilkIconButton(
     @DrawableRes icon: Int,
@@ -50,32 +55,36 @@ fun MilkIconButton(
     active: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val colors = MilkTheme.colors
+    val shape = MilkTheme.shapes.small
+    val px = MilkTheme.shapes.pixel
     val tint by animateColorAsState(
-        when {
-            !enabled -> MilkTheme.colors.contentMuted.copy(alpha = 0.35f)
-            active -> MilkTheme.colors.onAccent
-            else -> MilkTheme.colors.content
-        },
+        if (enabled) colors.content else colors.contentMuted.copy(alpha = 0.35f),
         MotionTokens.emphasized(), label = "tint",
     )
     val bg by animateColorAsState(
-        if (active) MilkTheme.colors.accent else Color.Transparent,
-        MotionTokens.emphasized(), label = "bg",
+        if (active) colors.accent else Color.Transparent, MotionTokens.emphasized(), label = "bg",
     )
+    val down = pressed && enabled
     Box(
         modifier
             .size(44.dp)
-            .pressScale(interaction)
-            .clip(MilkTheme.shapes.pill)
-            .background(bg)
+            .offset(y = if (down) px else 0.dp)
+            .pixelShadow(shape, if (active && !down) colors.accentMuted else Color.Transparent)
+            .clip(shape)
+            .background(if (down && !active) colors.surfaceHigh else bg)
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription, tint = tint, modifier = Modifier.size(22.dp))
+        Icon(painterResource(icon), contentDescription, tint = tint, modifier = Modifier.size(24.dp))
     }
 }
 
-/** Large pill button with icon + label. [filled] = accent background, otherwise outlined. */
+/**
+ * Large pixel button with icon + label and a hard drop shadow; it sinks onto the shadow while
+ * pressed. [filled] = accent background, otherwise outlined.
+ */
 @Composable
 fun MilkPillButton(
     text: String,
@@ -86,23 +95,29 @@ fun MilkPillButton(
     enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val colors = MilkTheme.colors
-    val content = if (filled) colors.onAccent else colors.content
+    val shape = MilkTheme.shapes.pill
+    val px = MilkTheme.shapes.pixel
+    // Both palette accents are dark enough for light text.
+    val content = colors.content
+    val down = pressed && enabled
     Row(
         modifier
             .height(56.dp)
-            .pressScale(interaction, pressedScale = 0.94f)
-            .clip(MilkTheme.shapes.pill)
+            .offset(x = if (down) px else 0.dp, y = if (down) px else 0.dp)
+            .pixelShadow(shape, if (filled) colors.accentMuted else colors.shadow, offset = if (down) 0.dp else px)
+            .clip(shape)
             .then(
                 if (filled) Modifier.background(colors.accent)
-                else Modifier.border(1.dp, colors.outline, MilkTheme.shapes.pill).background(colors.surface)
+                else Modifier.background(colors.surface).border(px, colors.outline, shape)
             )
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(painterResource(icon), null, tint = content, modifier = Modifier.size(20.dp))
+        Icon(painterResource(icon), null, tint = content, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(10.dp))
         Text(text, style = MilkTheme.typography.title, color = content)
     }

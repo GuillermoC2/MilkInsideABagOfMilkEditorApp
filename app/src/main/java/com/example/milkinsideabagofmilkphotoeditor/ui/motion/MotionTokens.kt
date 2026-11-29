@@ -20,6 +20,9 @@ object MotionTokens {
         const val MEDIUM = 320
         const val LONG = 480
         const val EXTRA_LONG = 700
+
+        /** Glitch/pixel transition in the preview when switching filter (0 = off). */
+        const val FILTER_TRANSITION = 520
     }
 
     object Easings {

@@ -48,6 +48,18 @@ Tune on a PC without building the app:
 powershell tools/filter_fit/MilkRender.ps1 -In photo.jpg -Out out.png -Preset inside -Set thresholdLight=0.7
 ```
 
+## Pixel UI
+
+- Shapes: `PixelShape` (staircase corners) in `ui/theme/Shape.kt`; `PixelUnit` = size of one UI pixel.
+- Fonts: Silkscreen (titles, buttons, tabs) and VT323 (labels, values), SIL OFL, see `licenses/`.
+- Primitives in `ui/components/Pixel.kt`: hard drop shadows, dithered edges, pixel circles, pixel loader.
+- Each filter has a `FilterUiTheme` (accent, accentMuted, background, surface, surfaceHigh); the
+  editor animates the whole UI (backgrounds, sliders, tabs, buttons) to the selected filter's theme.
+- Switching filter plays a glitch/pixel transition in the preview (`assets/shaders/transition_glitch.frag`,
+  constants at the top of the shader; duration `MotionTokens.Duration.FILTER_TRANSITION`, 0 = off).
+- Icons are ASCII art in `tools/pixel_icons/icons.txt`; regenerate the drawables with
+  `python tools/pixel_icons/generate.py`.
+
 ## Build & test
 
 ```

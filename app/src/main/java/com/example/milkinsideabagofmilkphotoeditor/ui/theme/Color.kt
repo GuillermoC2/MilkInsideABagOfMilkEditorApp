@@ -5,20 +5,23 @@ import androidx.compose.ui.graphics.Color
 
 /** Raw palette. Screens never use these directly, only through [MilkColors]. */
 object MilkPalette {
-    val Background = Color(0xFF0B0710) // keep in sync with res/values/colors.xml
-    val Surface = Color(0xFF16101D)
-    val SurfaceHigh = Color(0xFF221A2B)
+    val Background = Color(0xFF0E0715) // very dark purple, preview area (sync res/values/colors.xml)
+    val Surface = Color(0xFF1A0C24)    // lighter purple, filter control panel
+    val SurfaceHigh = Color(0xFF271336)
     val Content = Color(0xFFF3ECF7)
     val ContentMuted = Color(0xFF9C90A6)
     val Outline = Color(0x26FFFFFF)
-    val Purple = Color(0xFFB026FF)
-    val Salmon = Color(0xFFFF8A7A)
+    val Purple = Color(0xFF890092)     // Milk Inside light colour
+    val Crimson = Color(0xFF66001F)    // Milk Inside mid colour
+    val Salmon = Color(0xFFCB2B2B)     // Milk Outside light colour
+    val Plum = Color(0xFF5B233C)       // Milk Outside mid colour
     val Danger = Color(0xFFFF5C7A)
 }
 
 /**
  * Semantic colour tokens. Change the look of the whole app here.
- * [accent] is animated by the editor to the colour of the selected filter.
+ * [accent] / [accentMuted] are animated by the editor to the colours of the selected filter
+ * (sliders, selected tabs, borders…).
  */
 @Immutable
 data class MilkColors(
@@ -28,9 +31,12 @@ data class MilkColors(
     val content: Color = MilkPalette.Content,
     val contentMuted: Color = MilkPalette.ContentMuted,
     val outline: Color = MilkPalette.Outline,
+    /** Hard pixel drop shadows. */
+    val shadow: Color = Color(0xFF000000),
     val accent: Color = MilkPalette.Purple,
+    /** Darker partner of [accent]: slider tracks, selected backgrounds. */
+    val accentMuted: Color = MilkPalette.Crimson,
     val onAccent: Color = MilkPalette.Background,
     val danger: Color = MilkPalette.Danger,
-    val sliderTrack: Color = Color(0x33FFFFFF),
-    val scrim: Color = Color(0xB30B0710),
+    val scrim: Color = Color(0xB30E0715),
 )

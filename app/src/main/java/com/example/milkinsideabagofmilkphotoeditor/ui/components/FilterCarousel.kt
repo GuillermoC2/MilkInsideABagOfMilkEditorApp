@@ -2,7 +2,10 @@ package com.example.milkinsideabagofmilkphotoeditor.ui.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -68,10 +70,14 @@ private fun FilterCard(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val accent = Color(filter.accentArgb)
-    val scale by animateFloatAsState(if (selected) 1f else 0.9f, MotionTokens.bouncy(), label = "scale")
+    val accent = Color(filter.theme.accent)
+    val accentMuted = Color(filter.theme.accentMuted)
+    val px = MilkTheme.shapes.pixel
+    val shape = MilkTheme.shapes.medium
+    // Selected card is lifted onto a hard shadow in the filter's own colours.
+    val lift by animateDpAsState(if (selected) px * 2 else 0.dp, MotionTokens.snappy(), label = "lift")
     val borderColor by animateColorAsState(
-        if (selected) accent else Color.Transparent, MotionTokens.emphasized(), label = "border",
+        if (selected) accent else MilkTheme.colors.outline, MotionTokens.emphasized(), label = "border",
     )
     val labelColor by animateColorAsState(
         if (selected) MilkTheme.colors.content else MilkTheme.colors.contentMuted,
@@ -81,22 +87,28 @@ private fun FilterCard(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .pressScale(interaction, 0.92f)
+            .padding(top = px * 2, end = px * 2)
             .clickable(interaction, indication = null, role = Role.Tab, onClick = onClick),
     ) {
         Box(
             Modifier
                 .size(76.dp)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .border(2.dp, borderColor, MilkTheme.shapes.medium)
-                .clip(MilkTheme.shapes.medium)
-                .background(MilkTheme.colors.surfaceHigh),
+                .offset(x = -lift, y = -lift)
+                .pixelShadow(shape, accentMuted, offset = lift)
+                .clip(shape)
+                .background(MilkTheme.colors.surfaceHigh)
+                .border(px, borderColor, shape),
         ) {
             Crossfade(thumbnail, animationSpec = MotionTokens.emphasized(), label = "thumb") { bmp ->
                 if (bmp != null) {
-                    Image(bmp, filter.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Image(
+                        bmp, filter.name,
+                        contentScale = ContentScale.Crop,
+                        filterQuality = FilterQuality.None, // keep the filter's pixels crisp
+                        modifier = Modifier.fillMaxSize().padding(px),
+                    )
                 } else {
-                    Box(Modifier.fillMaxSize().background(accent.copy(alpha = 0.18f)))
+                    Box(Modifier.fillMaxSize().background(accentMuted))
                 }
             }
         }

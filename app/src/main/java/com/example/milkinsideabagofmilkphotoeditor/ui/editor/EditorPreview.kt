@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,11 +45,14 @@ import coil3.request.ImageRequest
 import com.example.milkinsideabagofmilkphotoeditor.appContainer
 import com.example.milkinsideabagofmilkphotoeditor.core.render.FitRect
 import com.example.milkinsideabagofmilkphotoeditor.core.render.PreviewRenderer
+import com.example.milkinsideabagofmilkphotoeditor.ui.components.drawPixelCircle
+import com.example.milkinsideabagofmilkphotoeditor.ui.theme.PixelUnit
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.MotionTokens
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.SharedKeys
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.sharedBoundsIfAvailable
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.MilkTheme
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * GL preview of the edit plus the comparison tools:
@@ -65,7 +69,11 @@ fun EditorPreview(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val renderer = remember { PreviewRenderer(context.appContainer.shaderLibrary) }
+    val renderer = remember {
+        PreviewRenderer(context.appContainer.shaderLibrary).apply {
+            transitionMillis = MotionTokens.Duration.FILTER_TRANSITION.toLong()
+        }
+    }
     var glVisible by remember { mutableStateOf(false) }
     DisposableEffect(renderer) {
         renderer.onFirstFrame = { glVisible = true }
@@ -151,11 +159,14 @@ fun EditorPreview(
 private fun SplitDivider(fit: FitRect, split: Float) {
     val accent = MilkTheme.colors.accent
     Canvas(Modifier.fillMaxSize()) {
-        val x = fit.left + fit.width * split
-        val cy = fit.top + fit.height / 2f
-        drawLine(Color.White, Offset(x, fit.top.toFloat()), Offset(x, fit.bottom.toFloat()), 2.dp.toPx())
-        drawCircle(Color.White, 15.dp.toPx(), Offset(x, cy))
-        drawCircle(accent, 11.dp.toPx(), Offset(x, cy))
+        val p = PixelUnit.toPx()
+        // Snap to the UI pixel grid so the divider reads as pixel art.
+        val x = ((fit.left + fit.width * split) / p).roundToInt() * p
+        val cy = ((fit.top + fit.height / 2f) / p).roundToInt() * p
+        drawRect(Color.Black, Offset(x - p * 1.5f, fit.top.toFloat()), Size(p * 3, fit.height.toFloat()))
+        drawRect(Color.White, Offset(x - p / 2f, fit.top.toFloat()), Size(p, fit.height.toFloat()))
+        drawPixelCircle(Offset(x, cy), 10, p, Color.White, outline = Color.Black)
+        drawPixelCircle(Offset(x, cy), 8, p, accent)
     }
     val labelAlpha = (split * 6f).coerceIn(0f, 1f)
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = labelAlpha }) {

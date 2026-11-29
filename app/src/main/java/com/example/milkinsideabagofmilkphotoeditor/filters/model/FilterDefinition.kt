@@ -14,6 +14,24 @@ sealed interface PassScale {
     data class Pixelated(val paramId: String) : PassScale
 }
 
+/**
+ * Editor colours for a filter (ARGB). The whole editor animates between these when the user
+ * switches filter, so each look has its own atmosphere.
+ *
+ * @property accent      slider fill and thumb, selection, highlights.
+ * @property accentMuted slider track, selected tab.
+ * @property background  preview area (keep it dark so the photo stands out).
+ * @property surface     control panel, a bit lighter than [background].
+ * @property surfaceHigh cards and dialogs.
+ */
+data class FilterUiTheme(
+    val accent: Long,
+    val accentMuted: Long,
+    val background: Long,
+    val surface: Long,
+    val surfaceHigh: Long,
+)
+
 /** Texture filter used when the next passes sample this pass' output. */
 enum class SampleFilter { LINEAR, NEAREST }
 
@@ -45,7 +63,7 @@ data class ShaderPass(
  * [com.example.milkinsideabagofmilkphotoeditor.filters.library.FilterRegistry].
  *
  * @property version bump when parameter semantics change, so old projects can be migrated.
- * @property accentArgb colour the UI animates to while this filter is selected.
+ * @property theme colours the editor UI animates to while this filter is selected.
  */
 data class FilterDefinition(
     val id: String,
@@ -54,7 +72,7 @@ data class FilterDefinition(
     val version: Int,
     val passes: List<ShaderPass>,
     val params: List<FilterParam>,
-    val accentArgb: Long,
+    val theme: FilterUiTheme,
 ) {
     init {
         require(passes.isNotEmpty()) { "Filter '$id' needs at least one pass" }

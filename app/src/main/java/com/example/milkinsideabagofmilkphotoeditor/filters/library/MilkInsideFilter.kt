@@ -1,6 +1,7 @@
 package com.example.milkinsideabagofmilkphotoeditor.filters.library
 
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterDefinition
+import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterUiTheme
 
 /**
  * "Milk Inside": black / deep crimson / violet palette, pixelated, ordered (Bayer) dither.
@@ -33,5 +34,11 @@ val MilkInsideFilter = FilterDefinition(
             smooth = 0.1f,
         )
     ),
-    accentArgb = 0xFF890092,
+    theme = FilterUiTheme(
+        accent = 0xFF890092,       // palette light colour
+        accentMuted = 0xFF66001F,  // palette mid colour
+        background = 0xFF0E0715,   // very dark violet
+        surface = 0xFF1A0C24,
+        surfaceHigh = 0xFF271336,
+    ),
 )

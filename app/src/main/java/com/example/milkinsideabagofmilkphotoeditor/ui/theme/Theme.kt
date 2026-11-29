@@ -1,12 +1,16 @@
 package com.example.milkinsideabagofmilkphotoeditor.ui.theme
 
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 
 private val LocalMilkColors = staticCompositionLocalOf { MilkColors() }
 private val LocalMilkTypography = staticCompositionLocalOf { MilkTypography() }
@@ -28,6 +32,7 @@ fun MilkTheme(
     val scheme = darkColorScheme(
         primary = colors.accent,
         onPrimary = colors.onAccent,
+        primaryContainer = colors.accentMuted,
         background = colors.background,
         onBackground = colors.content,
         surface = colors.surface,
@@ -43,14 +48,36 @@ fun MilkTheme(
         LocalMilkShapes provides shapes,
         LocalMilkSpacing provides spacing,
     ) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        // Stock Material components (dialogs, snackbars) also get pixel fonts and pixel corners.
+        val materialType = Typography(
+            headlineSmall = typography.title.copy(fontSize = 18.sp),
+            titleMedium = typography.title,
+            bodyLarge = typography.body,
+            bodyMedium = typography.body,
+            labelLarge = typography.title.copy(fontSize = 13.sp),
+        )
+        // Material needs corner-based shapes: a small diagonal cut is the closest to pixel corners.
+        val cut = CutCornerShape(shapes.pixel)
+        val materialShapes = Shapes(extraSmall = cut, small = cut, medium = cut, large = cut, extraLarge = cut)
+        MaterialTheme(colorScheme = scheme, typography = materialType, shapes = materialShapes, content = content)
     }
 }
 
-/** Re-themes a subtree with another accent (used to animate the colour per filter). */
+/** Re-themes a subtree with a filter's colours (the editor animates them on filter change). */
 @Composable
-fun ProvideAccent(accent: Color, content: @Composable () -> Unit) {
-    val colors = MilkTheme.colors.copy(accent = accent)
+fun ProvideFilterColors(
+    accent: Color,
+    accentMuted: Color,
+    background: Color,
+    surface: Color,
+    surfaceHigh: Color,
+    content: @Composable () -> Unit,
+) {
+    val colors = MilkTheme.colors.copy(
+        accent = accent, accentMuted = accentMuted,
+        background = background, surface = surface, surfaceHigh = surfaceHigh,
+        scrim = background.copy(alpha = 0.7f),
+    )
     MilkTheme(colors, MilkTheme.typography, MilkTheme.shapes, MilkTheme.spacing, content)
 }
 
