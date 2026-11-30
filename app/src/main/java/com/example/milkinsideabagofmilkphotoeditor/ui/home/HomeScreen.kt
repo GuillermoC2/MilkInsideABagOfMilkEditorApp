@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -50,17 +52,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -82,7 +82,6 @@ import com.example.milkinsideabagofmilkphotoeditor.ui.components.pressScale
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.MotionTokens
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.SharedKeys
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.sharedBoundsIfAvailable
-import com.example.milkinsideabagofmilkphotoeditor.ui.theme.MilkPalette
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.MilkTheme
 import java.io.File
 
@@ -251,20 +250,23 @@ private fun HomeScreen(
 
 @Composable
 private fun Header(count: Int) {
-    Column(Modifier.padding(top = 28.dp, bottom = 20.dp, start = 4.dp)) {
-        val px = with(LocalDensity.current) { MilkTheme.shapes.pixel.toPx() }
-        Text(
-            stringResource(R.string.home_title),
-            style = MilkTheme.typography.display.copy(
-                color = lerp(MilkPalette.Purple, Color.White, 0.2f),
-                // Two-tone 8-bit title: hard shadow in the Milk Outside red.
-                shadow = Shadow(MilkPalette.Salmon, Offset(px, px), blurRadius = 0f),
-            ),
+    Column(
+        Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // App logo: only on the home screen, never in the editor.
+        Image(
+            bitmap = ImageBitmap.imageResource(R.drawable.logo_milk_photo_lab),
+            contentDescription = stringResource(R.string.logo_description),
+            filterQuality = FilterQuality.High,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
         )
         Text(
             pluralStringResource(R.plurals.home_subtitle, count, count),
             style = MilkTheme.typography.label,
             color = MilkTheme.colors.contentMuted,
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }

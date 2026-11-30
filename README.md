@@ -63,6 +63,10 @@ powershell tools/filter_fit/MilkRender.ps1 -In photo.jpg -Out out.png -Preset in
 - Icons are 9x9 ASCII art in `tools/pixel_icons/icons.txt`; regenerate the drawables with
   `python tools/pixel_icons/generate.py`. Draw them with `PixelIcon`, which snaps each icon pixel
   to whole device pixels.
+- To replace an icon with an image, put `ic_<name>.png` (or `.webp`) in `res/drawable-nodpi/`;
+  `generate.py` then skips that icon. Pixel art should be saved at its real size (1 image pixel =
+  1 art pixel, ideally 9x9): `PixelIcon` enlarges it by a whole factor without blurring. Greyscale
+  images are tinted with the theme; coloured ones keep their colours.
 
 ## Build & test
 

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,29 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.MotionTokens
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.MilkTheme
-import com.example.milkinsideabagofmilkphotoeditor.ui.theme.PixelUnit
-
-/** Icons are PixelIconGrid x PixelIconGrid pixels (see tools/pixel_icons). */
-private const val PixelIconGrid = 9
-
-/**
- * Pixel-art icon. One icon pixel = [PixelUnit] rounded to whole device pixels, so every pixel is
- * the same size and its edges fall exactly on the screen grid (a plain 24dp Icon would scale the
- * grid by a fractional factor and blur/unevenly size the pixels).
- */
-@Composable
-fun PixelIcon(@DrawableRes icon: Int, contentDescription: String?, tint: Color, modifier: Modifier = Modifier) {
-    val size = with(LocalDensity.current) {
-        (PixelUnit.roundToPx().coerceAtLeast(1) * PixelIconGrid).toDp()
-    }
-    Icon(painterResource(icon), contentDescription, tint = tint, modifier = modifier.size(size))
-}
 
 /** Squash on press, bounce back on release. Reusable on any clickable. */
 @Composable

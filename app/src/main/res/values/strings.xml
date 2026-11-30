@@ -2,7 +2,7 @@
     <string name="app_name">Milk Photo Editor</string>
 
     <!-- Home / internal gallery -->
-    <string name="home_title">milk</string>
+    <string name="logo_description">Milk Photo Lab</string>
     <plurals name="home_subtitle">
         <item quantity="one">%1$d foto</item>
         <item quantity="other">%1$d fotos</item>
