@@ -16,6 +16,8 @@ object MilkPalette {
     val Salmon = Color(0xFFCB2B2B)     // Milk Outside light colour
     val Plum = Color(0xFF5B233C)       // Milk Outside mid colour
     val Danger = Color(0xFFFF5C7A)
+    val LogoTeal = Color(0xFF0CCBAA)   // logo fill (home background pattern)
+    val LogoPink = Color(0xFFF21E70)   // logo outline
 }
 
 /**

@@ -41,6 +41,12 @@ class GlProgram(vertexSource: String, fragmentSource: String, private val debugN
         if (loc >= 0) GLES30.glUniform2f(loc, x, y)
     }
 
+    /** [rgb] = 3 floats (e.g. a colour). */
+    fun setVec3(name: String, rgb: FloatArray) {
+        val loc = location(name)
+        if (loc >= 0) GLES30.glUniform3f(loc, rgb[0], rgb[1], rgb[2])
+    }
+
     fun setInt(name: String, v: Int) {
         val loc = location(name)
         if (loc >= 0) GLES30.glUniform1i(loc, v)

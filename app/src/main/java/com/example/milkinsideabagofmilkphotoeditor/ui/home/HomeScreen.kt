@@ -169,6 +169,7 @@ private fun HomeScreen(
     val spacing = MilkTheme.spacing
 
     Box(Modifier.fillMaxSize().background(MilkTheme.colors.background)) {
+        LiquidBackground(Modifier.fillMaxSize())
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(150.dp),
             contentPadding = PaddingValues(start = spacing.l, end = spacing.l, bottom = 120.dp),
