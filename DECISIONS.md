@@ -141,7 +141,9 @@ Estados: ✅ vigente · 🔁 sustituida
   - Fuentes pixel con licencia SIL OFL: **Silkscreen** (títulos, botones, pestañas) y **VT323**
     (etiquetas y números; es monoespaciada y no "baila" al arrastrar).
   - Sombras duras sin difuminado, degradados con tramado (`DitherEdge`), loader de bloques.
-  - Iconos como **arte ASCII** editable (`tools/pixel_icons/icons.txt` → `generate.py`).
+  - Iconos como **arte ASCII** editable (`tools/pixel_icons/icons.txt` → `generate.py`), en
+    rejilla impar de 9×9 (simétricos con columna central). Un píxel del icono = `PixelUnit`
+    redondeado a píxeles enteros del dispositivo (`PixelIcon`), para que no se emborronen.
 - **Consecuencias:** Material necesita formas basadas en esquinas, así que diálogos y snackbars
   usan un corte diagonal (`CutCornerShape`) como aproximación.
 
