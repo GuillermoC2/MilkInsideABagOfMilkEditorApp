@@ -60,8 +60,9 @@ powershell tools/filter_fit/MilkRender.ps1 -In photo.jpg -Out out.png -Preset in
   editor animates the whole UI (backgrounds, sliders, tabs, buttons) to the selected filter's theme.
 - Switching filter plays a glitch/pixel transition in the preview (`assets/shaders/transition_glitch.frag`,
   constants at the top of the shader; duration `MotionTokens.Duration.FILTER_TRANSITION`, 0 = off).
-- Icons are ASCII art in `tools/pixel_icons/icons.txt`; regenerate the drawables with
-  `python tools/pixel_icons/generate.py`.
+- Icons are 9x9 ASCII art in `tools/pixel_icons/icons.txt`; regenerate the drawables with
+  `python tools/pixel_icons/generate.py`. Draw them with `PixelIcon`, which snaps each icon pixel
+  to whole device pixels.
 
 ## Build & test
 
