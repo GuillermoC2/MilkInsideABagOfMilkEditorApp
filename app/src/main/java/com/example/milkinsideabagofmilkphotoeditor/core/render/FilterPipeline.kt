@@ -133,7 +133,8 @@ class FilterPipeline(private val shaders: ShaderLibrary) {
 
     /**
      * Draws [result] into the default framebuffer (the window) inside [rect], with the
-     * before/after comparison applied. [rect] uses top-left origin like Android views.
+     * before/after comparison applied. [rect] uses top-left origin like Android views and may
+     * extend past the view (zoom): only its visible part is rasterised.
      */
     fun present(
         result: GlFramebuffer,
@@ -148,7 +149,13 @@ class FilterPipeline(private val shaders: ShaderLibrary) {
         GLES30.glViewport(0, 0, viewWidth, viewHeight)
         GLES30.glClearColor(0f, 0f, 0f, 0f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-        GLES30.glViewport(rect.left, viewHeight - rect.bottom, rect.width, rect.height)
+
+        val left = max(rect.left, 0)
+        val top = max(rect.top, 0)
+        val right = min(rect.right, viewWidth)
+        val bottom = min(rect.bottom, viewHeight)
+        if (right <= left || bottom <= top) return
+        GLES30.glViewport(left, viewHeight - bottom, right - left, bottom - top)
 
         val program = program(ShaderLibrary.PRESENT)
         program.use()
@@ -159,6 +166,17 @@ class FilterPipeline(private val shaders: ShaderLibrary) {
         program.setFloat("uSplit", split)
         program.setFloat("uOriginalMix", originalMix)
         program.setFloat("uFlipY", 1f)
+        // Visible part → photo UVs (GL convention: v grows upwards from the photo's bottom edge).
+        program.setVec2(
+            "uUvOffset",
+            (left - rect.left).toFloat() / rect.width,
+            (rect.bottom - bottom).toFloat() / rect.height,
+        )
+        program.setVec2(
+            "uUvScale",
+            (right - left).toFloat() / rect.width,
+            (bottom - top).toFloat() / rect.height,
+        )
         quad.draw()
     }
 

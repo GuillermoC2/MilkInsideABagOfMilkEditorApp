@@ -3,13 +3,17 @@ package com.example.milkinsideabagofmilkphotoeditor.ui.editor
 import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -28,11 +32,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -45,19 +51,26 @@ import coil3.request.ImageRequest
 import com.example.milkinsideabagofmilkphotoeditor.appContainer
 import com.example.milkinsideabagofmilkphotoeditor.core.render.FitRect
 import com.example.milkinsideabagofmilkphotoeditor.core.render.PreviewRenderer
+import com.example.milkinsideabagofmilkphotoeditor.core.render.ZoomTransform
 import com.example.milkinsideabagofmilkphotoeditor.ui.components.drawPixelCircle
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.PixelUnit
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.MotionTokens
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.SharedKeys
 import com.example.milkinsideabagofmilkphotoeditor.ui.motion.sharedBoundsIfAvailable
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.MilkTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * GL preview of the edit plus the comparison tools:
  * - press & hold: cross-fade to the original,
- * - [splitMode]: draggable before/after divider (wipes in/out when toggled).
+ * - [splitMode]: draggable before/after divider (wipes in/out when toggled),
+ * plus zoom: pinch with two fingers (also pans), drag with one finger to pan while zoomed,
+ * double tap to zoom in / back out.
  * The gallery thumbnail is shown underneath until the first GL frame, then the GL view fades in.
  */
 @Composable
@@ -106,25 +119,122 @@ fun EditorPreview(
     val fit = FitRect.contain(state.imageWidth, state.imageHeight, boxSize.width, boxSize.height)
     val scope = rememberCoroutineScope()
 
+    // --- Zoom state ---
+    var zoom by remember(projectId) { mutableStateOf(ZoomTransform.Identity) }
+    // Keep it valid if the box or the photo size changes (e.g. rotation).
+    LaunchedEffect(fit) { zoom = zoom.clamped(fit, boxSize.width, boxSize.height) }
+    LaunchedEffect(renderer) { snapshotFlow { zoom }.collect { renderer.setZoom(it) } }
+    var zoomAnimation by remember { mutableStateOf<Job?>(null) }
+    fun animateZoomTo(target: ZoomTransform) {
+        zoomAnimation?.cancel()
+        val from = zoom
+        zoomAnimation = scope.launch {
+            animate(0f, 1f, animationSpec = MotionTokens.emphasized(MotionTokens.Duration.MEDIUM)) { t, _ ->
+                zoom = ZoomTransform(
+                    from.scale + (target.scale - from.scale) * t,
+                    from.offsetX + (target.offsetX - from.offsetX) * t,
+                    from.offsetY + (target.offsetY - from.offsetY) * t,
+                )
+            }
+        }
+    }
+    val shown = zoom.apply(fit)
+
     Box(
         modifier
             .sharedBoundsIfAvailable(SharedKeys.projectImage(projectId))
+            .clipToBounds()
             .onSizeChanged { boxSize = it }
             .pointerInput(splitMode, fit) {
-                if (splitMode && !fit.isEmpty) {
-                    fun move(x: Float) = scope.launch {
-                        split.snapTo(((x - fit.left) / fit.width).coerceIn(0.001f, 1f))
-                    }
-                    detectDragGestures(
-                        onDragStart = { move(it.x) },
-                        onDrag = { change, _ -> change.consume(); move(change.position.x) },
-                    )
-                } else {
-                    detectTapGestures(onPress = {
+                if (fit.isEmpty) return@pointerInput
+                val box = boxSize
+                fun moveSplit(x: Float) = scope.launch {
+                    val r = zoom.apply(fit)
+                    split.snapTo(((x - r.left) / r.width).coerceIn(0.001f, 1f))
+                }
+                // Previous tap, to detect double taps across gestures.
+                var lastTapTime = 0L
+                var lastTapPosition = Offset.Zero
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    zoomAnimation?.cancel()
+                    val slop = viewConfiguration.touchSlop
+                    var multiTouch = false
+                    var dragged = false
+                    var travel = Offset.Zero
+                    var upTime = down.uptimeMillis
+                    // Short delay so a pinch or a double tap doesn't flash the original.
+                    val holdJob = if (splitMode) null else scope.launch {
+                        delay(HOLD_DELAY_MS)
                         holding = true
-                        tryAwaitRelease()
+                    }
+                    fun stopHolding() {
+                        holdJob?.cancel()
                         holding = false
-                    })
+                    }
+                    if (splitMode) moveSplit(down.position.x)
+
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.size >= 2) {
+                            if (!multiTouch) {
+                                multiTouch = true
+                                stopHolding()
+                            }
+                            val focus = event.calculateCentroid(useCurrent = false)
+                            if (focus != Offset.Unspecified) {
+                                val pan = event.calculatePan()
+                                zoom = zoom.transformed(
+                                    fit, box.width, box.height,
+                                    event.calculateZoom(), focus.x, focus.y, pan.x, pan.y,
+                                )
+                            }
+                            event.changes.forEach { it.consume() }
+                        } else if (pressed.size == 1) {
+                            val change = pressed.first()
+                            val delta = change.positionChange()
+                            if (!dragged) {
+                                travel += delta
+                                dragged = travel.getDistance() > slop
+                            }
+                            if (splitMode && !multiTouch) {
+                                moveSplit(change.position.x)
+                                change.consume()
+                            } else if (dragged && zoom.isZoomed) {
+                                stopHolding()
+                                zoom = zoom.transformed(
+                                    fit, box.width, box.height, 1f, 0f, 0f, delta.x, delta.y,
+                                )
+                                change.consume()
+                            }
+                        }
+                        event.changes.firstOrNull()?.let { upTime = it.uptimeMillis }
+                    } while (event.changes.any { it.pressed })
+                    stopHolding()
+
+                    // A clean tap: check for a double tap.
+                    if (!splitMode && !multiTouch && !dragged) {
+                        val isDouble = upTime - lastTapTime < viewConfiguration.doubleTapTimeoutMillis &&
+                            (down.position - lastTapPosition).getDistance() < slop * 4
+                        if (isDouble) {
+                            lastTapTime = 0L
+                            animateZoomTo(
+                                if (zoom.isZoomed) {
+                                    ZoomTransform.Identity
+                                } else {
+                                    ZoomTransform.Identity.transformed(
+                                        fit, box.width, box.height,
+                                        ZoomTransform.DOUBLE_TAP_SCALE, down.position.x, down.position.y,
+                                    )
+                                },
+                            )
+                        } else {
+                            lastTapTime = upTime
+                            lastTapPosition = down.position
+                        }
+                    }
                 }
             },
     ) {
@@ -149,35 +259,43 @@ fun EditorPreview(
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = glAlpha },
         )
 
-        if (split.value > 0f && !fit.isEmpty) {
-            SplitDivider(fit, split.value)
+        if (split.value > 0f && !shown.isEmpty) {
+            SplitDivider(shown, boxSize, split.value)
         }
     }
 }
 
 @Composable
-private fun SplitDivider(fit: FitRect, split: Float) {
+private fun SplitDivider(photo: FitRect, box: IntSize, split: Float) {
     val accent = MilkTheme.colors.accent
+    // Visible part of the (possibly zoomed) photo.
+    val top = max(photo.top, 0)
+    val bottom = min(photo.bottom, box.height)
+    val left = max(photo.left, 0)
+    val rightMargin = max(box.width - photo.right, 0)
     Canvas(Modifier.fillMaxSize()) {
         val p = PixelUnit.toPx()
         // Snap to the UI pixel grid so the divider reads as pixel art.
-        val x = ((fit.left + fit.width * split) / p).roundToInt() * p
-        val cy = ((fit.top + fit.height / 2f) / p).roundToInt() * p
-        drawRect(Color.Black, Offset(x - p * 1.5f, fit.top.toFloat()), Size(p * 3, fit.height.toFloat()))
-        drawRect(Color.White, Offset(x - p / 2f, fit.top.toFloat()), Size(p, fit.height.toFloat()))
+        val x = ((photo.left + photo.width * split) / p).roundToInt() * p
+        val cy = (((top + bottom) / 2f) / p).roundToInt() * p
+        val height = (bottom - top).toFloat()
+        drawRect(Color.Black, Offset(x - p * 1.5f, top.toFloat()), Size(p * 3, height))
+        drawRect(Color.White, Offset(x - p / 2f, top.toFloat()), Size(p, height))
         drawPixelCircle(Offset(x, cy), 10, p, Color.White, outline = Color.Black)
         drawPixelCircle(Offset(x, cy), 8, p, accent)
     }
     val labelAlpha = (split * 6f).coerceIn(0f, 1f)
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = labelAlpha }) {
-        CompareLabel("ANTES", Modifier.offset { IntOffset(fit.left, fit.top) })
+        CompareLabel("ANTES", Modifier.offset { IntOffset(left, top) })
         CompareLabel(
             "DESPUÉS",
-            // The fit rect is centred, so its right margin equals fit.left.
-            Modifier.align(Alignment.TopEnd).offset { IntOffset(-fit.left, fit.top) },
+            Modifier.align(Alignment.TopEnd).offset { IntOffset(-rightMargin, top) },
         )
     }
 }
+
+/** Press time before the original is shown, so pinches and double taps don't flash it. */
+private const val HOLD_DELAY_MS = 120L
 
 @Composable
 private fun CompareLabel(text: String, modifier: Modifier) {

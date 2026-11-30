@@ -15,7 +15,7 @@
     <string name="delete_message">Se borrará de la galería interna. Las fotos ya exportadas no se tocan.</string>
 
     <!-- Editor -->
-    <string name="hold_to_compare">Mantén pulsado para ver el original</string>
+    <string name="hold_to_compare">Mantén pulsado: original · Pellizca: zoom</string>
     <string name="exporting">Exportando…</string>
     <string name="export_done">Guardada en la galería del dispositivo</string>
     <string name="export_error">No se pudo exportar</string>

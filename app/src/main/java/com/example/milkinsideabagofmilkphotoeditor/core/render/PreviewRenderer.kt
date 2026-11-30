@@ -11,12 +11,14 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.TextureView
 import com.example.milkinsideabagofmilkphotoeditor.core.gl.EglCore
+import com.example.milkinsideabagofmilkphotoeditor.core.gl.GlFramebuffer
 import com.example.milkinsideabagofmilkphotoeditor.core.gl.GlTexture
 import com.example.milkinsideabagofmilkphotoeditor.core.gl.ShaderLibrary
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterDefinition
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.max
 
 /**
  * Real-time preview: renders the filter into a [TextureView] on a dedicated GL thread.
@@ -37,6 +39,15 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
         val values: Map<String, Float> = emptyMap(),
         val split: Float = 0f,
         val originalMix: Float = 0f,
+        val zoom: ZoomTransform = ZoomTransform.Identity,
+    )
+
+    /** Inputs of the last filter render; while they don't change (e.g. pinching) it is reused. */
+    private data class RenderKey(
+        val filter: FilterDefinition,
+        val values: Map<String, Float>,
+        val width: Int,
+        val height: Int,
     )
 
     private val thread = HandlerThread("MilkPreviewGL").apply { start() }
@@ -62,6 +73,8 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
     private var viewHeight = 0
     private var firstFrameDelivered = false
     private var lastFilterId: String? = null
+    private var renderedKey: RenderKey? = null
+    private var rendered: GlFramebuffer? = null
     private var transitionStart = NO_TRANSITION
     private var transitionSeed = 0f
     private var choreographer: Choreographer? = null
@@ -85,6 +98,7 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
             source?.release()
             source = GlTexture.fromBitmap(bitmap, mipmaps = true)
             firstFrameDelivered = false
+            renderedKey = null
             lastFilterId = null // a new photo appears without transition
             transitionStart = NO_TRANSITION
             drawFrame()
@@ -100,6 +114,12 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
     fun setCompare(split: Float, originalMix: Float) {
         if (split == frame.split && originalMix == frame.originalMix) return
         frame = frame.copy(split = split, originalMix = originalMix)
+        requestRender()
+    }
+
+    fun setZoom(zoom: ZoomTransform) {
+        if (zoom == frame.zoom) return
+        frame = frame.copy(zoom = zoom)
         requestRender()
     }
 
@@ -122,6 +142,7 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
                 pbuffer?.let { core.destroySurface(it) }
                 core.release()
             }
+            rendered = null; renderedKey = null
             pipeline = null; source = null; window = null; pbuffer = null; egl = null
         }
         thread.quitSafely()
@@ -184,8 +205,14 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
         val params = frame
         val filter = params.filter ?: return
 
-        val rect = FitRect.contain(src.width, src.height, viewWidth, viewHeight)
-        if (rect.isEmpty) return
+        val fit = FitRect.contain(src.width, src.height, viewWidth, viewHeight)
+        if (fit.isEmpty) return
+        // Unzoomed, the filter runs at on-screen size (cheap while dragging sliders). Zoomed, it
+        // runs at the photo's own resolution so details stay sharp. Effects are sized relative to
+        // the output, so both look the same.
+        val zoomed = params.zoom.isZoomed
+        val outW = if (zoomed) max(fit.width, src.width) else fit.width
+        val outH = if (zoomed) max(fit.height, src.height) else fit.height
         try {
             core.makeCurrent(w)
             val now = SystemClock.uptimeMillis()
@@ -198,7 +225,16 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
             }
             lastFilterId = filter.id
 
-            var result = pipe.render(src, filter, params.values, rect.width, rect.height)
+            val key = RenderKey(filter, params.values, outW, outH)
+            val cached = rendered
+            var result = if (cached != null && key == renderedKey) {
+                cached
+            } else {
+                pipe.render(src, filter, params.values, outW, outH).also {
+                    rendered = it
+                    renderedKey = key
+                }
+            }
             if (transitionStart != NO_TRANSITION) {
                 val progress = (now - transitionStart).toFloat() / transitionMillis
                 if (progress >= 1f) {
@@ -208,7 +244,10 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
                     scheduleAnimationFrame()
                 }
             }
-            pipe.present(result, src, rect, viewWidth, viewHeight, params.split, params.originalMix)
+            pipe.present(
+                result, src, params.zoom.apply(fit), viewWidth, viewHeight,
+                params.split, params.originalMix,
+            )
             core.swapBuffers(w)
         } catch (t: Throwable) {
             Log.e(TAG, "Preview frame failed", t)
