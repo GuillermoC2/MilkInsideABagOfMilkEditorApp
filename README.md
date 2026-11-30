@@ -2,6 +2,9 @@
 
 Android photo editor (Kotlin + Jetpack Compose) with real-time GPU filters (OpenGL ES 3.0).
 
+- [`PLAN.md`](PLAN.md): current status and roadmap.
+- [`DECISIONS.md`](DECISIONS.md): technical and design decisions, and why they were made.
+
 ## Architecture
 
 ```
