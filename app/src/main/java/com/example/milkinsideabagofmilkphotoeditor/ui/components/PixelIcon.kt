@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.PixelUnit
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Icon box size in UI pixels ([PixelUnit]). The ASCII icons in tools/pixel_icons use this grid. */
 const val PixelIconGrid = 9
@@ -55,8 +56,8 @@ fun PixelIcon(@DrawableRes icon: Int, contentDescription: String?, tint: Color, 
     val painter = remember(bitmap, upscale) {
         BitmapPainter(bitmap, filterQuality = if (upscale) FilterQuality.None else FilterQuality.Medium)
     }
-    // Whole multiple when enlarging (crisp pixels), plain fit when shrinking.
-    val scale = if (upscale) (box / longSide).toFloat() else box.toFloat() / longSide
+    // Nearest whole multiple when enlarging (crisp pixels without shrinking 24-28px sprites), plain fit when shrinking.
+    val scale = if (upscale) (box.toFloat() / longSide).roundToInt().coerceAtLeast(1).toFloat() else box.toFloat() / longSide
     with(density) {
         Image(
             painter,
