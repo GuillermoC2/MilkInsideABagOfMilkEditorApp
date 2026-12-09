@@ -2,6 +2,10 @@
 
 Android photo editor (Kotlin + Jetpack Compose) with real-time GPU filters (OpenGL ES 3.0).
 
+<p align="center">
+  <img src="docs/screenshots/editor.png" alt="Editor with the Milk Inside filter" width="280">
+</p>
+
 - [`PLAN.md`](PLAN.md): current status and roadmap.
 - [`DECISIONS.md`](DECISIONS.md): technical and design decisions, and why they were made.
 
