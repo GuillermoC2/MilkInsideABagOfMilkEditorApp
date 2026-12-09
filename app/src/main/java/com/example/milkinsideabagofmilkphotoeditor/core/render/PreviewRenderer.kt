@@ -28,8 +28,9 @@ import kotlin.math.max
  * at 120 Hz never piles up work). The GL context lives as long as this object, so the photo
  * texture survives the TextureView being detached/reattached (e.g. during animations).
  *
- * Switching to another filter plays a glitch/pixel transition (transition_glitch.frag) from the
- * last frame of the old filter to the new one, animated on the GL thread's Choreographer.
+ * Switching to another look (a filter or a saved configuration, see [setFilter]'s lookId) plays a
+ * glitch/pixel transition (transition_glitch.frag) from the last frame of the old look to the new
+ * one, animated on the GL thread's Choreographer.
  */
 class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceTextureListener {
 
@@ -37,6 +38,7 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
     private data class FrameParams(
         val filter: FilterDefinition? = null,
         val values: Map<String, Float> = emptyMap(),
+        val lookId: String? = null,
         val split: Float = 0f,
         val originalMix: Float = 0f,
         val zoom: ZoomTransform = ZoomTransform.Identity,
@@ -72,7 +74,7 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
     private var viewWidth = 0
     private var viewHeight = 0
     private var firstFrameDelivered = false
-    private var lastFilterId: String? = null
+    private var lastLookId: String? = null
     private var renderedKey: RenderKey? = null
     private var rendered: GlFramebuffer? = null
     private var transitionStart = NO_TRANSITION
@@ -99,14 +101,19 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
             source = GlTexture.fromBitmap(bitmap, mipmaps = true)
             firstFrameDelivered = false
             renderedKey = null
-            lastFilterId = null // a new photo appears without transition
+            lastLookId = null // a new photo appears without transition
             transitionStart = NO_TRANSITION
             drawFrame()
         }
     }
 
-    fun setFilter(filter: FilterDefinition, values: Map<String, Float>) {
-        frame = frame.copy(filter = filter, values = values)
+    /**
+     * @param lookId identifies what the user selected; changing it plays the transition. Defaults
+     *   to the filter id; saved configurations pass their own id, since they share their base
+     *   filter but are a different look.
+     */
+    fun setFilter(filter: FilterDefinition, values: Map<String, Float>, lookId: String = filter.id) {
+        frame = frame.copy(filter = filter, values = values, lookId = lookId)
         requestRender()
     }
 
@@ -216,14 +223,15 @@ class PreviewRenderer(private val shaders: ShaderLibrary) : TextureView.SurfaceT
         try {
             core.makeCurrent(w)
             val now = SystemClock.uptimeMillis()
-            val previousFilter = lastFilterId
-            if (previousFilter != null && previousFilter != filter.id && transitionMillis > 0 &&
+            val previousLook = lastLookId
+            val look = params.lookId ?: filter.id
+            if (previousLook != null && previousLook != look && transitionMillis > 0 &&
                 pipe.snapshotLastOutput()
             ) {
                 transitionStart = now
                 transitionSeed = (now % 997L).toFloat()
             }
-            lastFilterId = filter.id
+            lastLookId = look
 
             val key = RenderKey(filter, params.values, outW, outH)
             val cached = rendered

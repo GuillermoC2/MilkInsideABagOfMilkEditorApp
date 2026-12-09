@@ -96,7 +96,7 @@ fun EditorPreview(
     val preview = state.preview
     LaunchedEffect(preview) { if (preview != null) renderer.setImage(preview) }
     // Every recomposition with new values pushes them to the GL thread (cheap, coalesced).
-    SideEffect { renderer.setFilter(state.filter, state.values) }
+    SideEffect { renderer.setFilter(state.filter, state.values, state.edit.presetId ?: state.filter.id) }
 
     // --- Comparison state ---
     var holding by remember { mutableStateOf(false) }

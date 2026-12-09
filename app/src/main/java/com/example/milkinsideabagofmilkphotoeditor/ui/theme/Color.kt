@@ -11,6 +11,7 @@ object MilkPalette {
     val Content = Color(0xFFF3ECF7)
     val ContentMuted = Color(0xFF9C90A6)
     val Outline = Color(0x26FFFFFF)
+    val Grey = Color(0xFF8A8A8A)       // neutral grey ("+" box of saved configurations)
     val Purple = Color(0xFF890092)     // Milk Inside light colour
     val Crimson = Color(0xFF66001F)    // Milk Inside mid colour
     val Salmon = Color(0xFFCB2B2B)     // Milk Outside light colour
@@ -33,6 +34,8 @@ data class MilkColors(
     val content: Color = MilkPalette.Content,
     val contentMuted: Color = MilkPalette.ContentMuted,
     val outline: Color = MilkPalette.Outline,
+    /** Neutral grey that does not follow the filter tint (empty "add" slots). */
+    val neutral: Color = MilkPalette.Grey,
     /** Hard pixel drop shadows. */
     val shadow: Color = Color(0xFF000000),
     val accent: Color = MilkPalette.Purple,

@@ -5,6 +5,8 @@ import com.example.milkinsideabagofmilkphotoeditor.core.gl.ShaderLibrary
 import com.example.milkinsideabagofmilkphotoeditor.core.image.ImageExporter
 import com.example.milkinsideabagofmilkphotoeditor.core.image.ImageLoader
 import com.example.milkinsideabagofmilkphotoeditor.core.render.OffscreenRenderer
+import com.example.milkinsideabagofmilkphotoeditor.data.preset.FilePresetRepository
+import com.example.milkinsideabagofmilkphotoeditor.data.preset.PresetRepository
 import com.example.milkinsideabagofmilkphotoeditor.data.project.FileProjectRepository
 import com.example.milkinsideabagofmilkphotoeditor.data.project.PhotoImporter
 import com.example.milkinsideabagofmilkphotoeditor.data.project.ProjectRepository
@@ -27,5 +29,6 @@ class AppContainer(context: Context) {
     val imageExporter = ImageExporter(appContext)
     val offscreenRenderer = OffscreenRenderer(shaderLibrary)
     val projectRepository: ProjectRepository = FileProjectRepository(appContext.filesDir, imageLoader)
+    val presetRepository: PresetRepository = FilePresetRepository(appContext.filesDir)
     val photoImporter = PhotoImporter(imageLoader, offscreenRenderer, projectRepository)
 }

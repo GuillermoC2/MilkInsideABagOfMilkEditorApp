@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
 import com.example.milkinsideabagofmilkphotoeditor.MilkApp
 import com.example.milkinsideabagofmilkphotoeditor.core.image.ImageLoader
+import com.example.milkinsideabagofmilkphotoeditor.data.preset.FilterPreset
 import com.example.milkinsideabagofmilkphotoeditor.data.project.EditProject
 import com.example.milkinsideabagofmilkphotoeditor.data.project.PhotoImporter
 import com.example.milkinsideabagofmilkphotoeditor.di.AppContainer
@@ -47,6 +48,7 @@ class EditorViewModel(
 
     private val repository = container.projectRepository
     private val renderer = container.offscreenRenderer
+    private val presetRepository = container.presetRepository
 
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
@@ -61,12 +63,14 @@ class EditorViewModel(
 
     init {
         viewModelScope.launch { load() }
+        viewModelScope.launch { observePresets() }
     }
 
     // ------------------------------------------------------------------ intents
 
     override fun selectFilter(filter: FilterDefinition) {
-        if (filter.id == _state.value.edit.filterId) return
+        val edit = _state.value.edit
+        if (filter.id == edit.filterId && edit.presetId == null) return
         commit(_state.value.edit.withFilter(filter.id))
     }
 
@@ -82,13 +86,48 @@ class EditorViewModel(
 
     override fun resetParam(paramId: String) {
         val s = _state.value
-        val default = s.filter.param(paramId)?.default ?: return
+        val default = s.defaults[paramId] ?: return
         commit(s.edit.withValue(s.filter, paramId, default))
     }
 
     override fun resetFilter() {
         val s = _state.value
-        commit(s.edit.reset(s.filter))
+        commit(s.edit.reset(s.defaults))
+    }
+
+    override fun savePreset(name: String) {
+        val clean = FilterPreset.cleanName(name) ?: return
+        val s = _state.value
+        viewModelScope.launch {
+            runCatching { presetRepository.add(clean, s.filter.id, s.values) }
+                .onFailure { Log.e(TAG, "Saving preset failed", it) }
+        }
+    }
+
+    /**
+     * Selects a saved configuration as its own look: the base filter's values are not touched,
+     * and slider changes made afterwards only affect this configuration.
+     */
+    override fun applyPreset(preset: FilterPreset) {
+        val edit = _state.value.edit
+        if (edit.presetId == preset.id) return
+        val filter = FilterRegistry.all.firstOrNull { it.id == preset.filterId } ?: return
+        commit(edit.withPreset(filter, preset.id, preset.values))
+    }
+
+    override fun renamePreset(id: String, name: String) {
+        val clean = FilterPreset.cleanName(name) ?: return
+        viewModelScope.launch {
+            runCatching { presetRepository.rename(id, clean) }
+                .onFailure { Log.e(TAG, "Renaming preset failed", it) }
+        }
+    }
+
+    override fun deletePreset(id: String) {
+        viewModelScope.launch {
+            runCatching { presetRepository.delete(id) }
+                .onFailure { Log.e(TAG, "Deleting preset failed", it) }
+        }
     }
 
     override fun undo() = applyFromHistory(history.undo())
@@ -158,6 +197,21 @@ class EditorViewModel(
             )
         }
         renderFilterThumbnails(_state.value.filters)
+        renderPresetThumbnails()
+    }
+
+    private suspend fun observePresets() {
+        runCatching { presetRepository.ensureLoaded() }.onFailure { Log.e(TAG, "Loading presets failed", it) }
+        val known = FilterRegistry.all.map { it.id }.toSet()
+        presetRepository.presets.collect { all ->
+            // Presets of a filter removed in a later version are kept on disk but hidden.
+            val presets = all.filter { it.filterId in known }
+            val ids = presets.map { it.id }.toSet()
+            _state.update { s ->
+                s.copy(presets = presets, presetThumbnails = s.presetThumbnails.filterKeys { it in ids })
+            }
+            renderPresetThumbnails()
+        }
     }
 
     private fun commit(edit: EditState) {
@@ -193,7 +247,9 @@ class EditorViewModel(
         saveJob = viewModelScope.launch {
             delay(AUTOSAVE_DELAY_MS)
             save()
-            renderFilterThumbnails(listOf(_state.value.filter))
+            val s = _state.value
+            if (s.edit.presetId == null) renderFilterThumbnails(listOf(s.filter))
+            else renderPresetThumbnails(onlyId = s.edit.presetId)
         }
     }
 
@@ -228,6 +284,35 @@ class EditorViewModel(
             _state.update { it.copy(filterThumbnails = it.filterThumbnails + images) }
         } catch (t: Throwable) {
             Log.e(TAG, "Filter thumbnails failed", t)
+        } finally {
+            if (small !== preview) small.recycle()
+        }
+    }
+
+    /**
+     * Previews of saved configurations, with their values in this photo's edit (or their saved
+     * values if not used here yet). By default only those without a preview; [onlyId] re-renders one.
+     */
+    private suspend fun renderPresetThumbnails(onlyId: String? = null) {
+        val s = _state.value
+        val preview = s.preview ?: return
+        val missing = if (onlyId != null) s.presets.filter { it.id == onlyId }
+        else s.presets.filter { it.id !in s.presetThumbnails }
+        if (missing.isEmpty()) return
+        val small = ImageLoader.scaledCopy(preview, FILTER_THUMB_SIDE)
+        try {
+            val variants = missing.map { p ->
+                val filter = FilterRegistry.get(p.filterId)
+                filter to (s.edit.presetValues(filter, p.id) ?: filter.resolve(p.values))
+            }
+            val bitmaps = renderer.renderVariants(small, variants)
+            val images = missing.zip(bitmaps).associate { (p, b) -> p.id to b.asImageBitmap() }
+            _state.update { st ->
+                val ids = st.presets.map { it.id }.toSet()
+                st.copy(presetThumbnails = (st.presetThumbnails + images).filterKeys { it in ids })
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Preset thumbnails failed", t)
         } finally {
             if (small !== preview) small.recycle()
         }

@@ -22,6 +22,16 @@
     <string name="permission_needed">Hace falta permiso para guardar en la galería</string>
     <string name="load_error">No se pudo cargar el proyecto</string>
 
+    <!-- Saved configurations (presets) -->
+    <string name="preset_add">Guardar</string>
+    <string name="preset_save_title">Guardar configuración</string>
+    <string name="preset_rename_title">Renombrar configuración</string>
+    <string name="preset_name_label">Nombre</string>
+    <string name="preset_save_help">Mantén pulsada una configuración guardada para renombrarla o eliminarla.</string>
+    <string name="preset_options_message">¿Qué quieres hacer con esta configuración?</string>
+    <string name="preset_delete_title">¿Eliminar configuración?</string>
+    <string name="preset_delete_message">Se borrará «%1$s». Las fotos ya editadas no cambian.</string>
+
     <!-- Actions -->
     <string name="action_gallery">Galería</string>
     <string name="action_camera">Cámara</string>
@@ -33,4 +43,6 @@
     <string name="action_reset">Restablecer</string>
     <string name="action_delete">Eliminar</string>
     <string name="action_cancel">Cancelar</string>
+    <string name="action_save">Guardar</string>
+    <string name="action_rename">Renombrar</string>
 </resources>

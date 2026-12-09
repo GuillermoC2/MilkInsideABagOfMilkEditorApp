@@ -131,6 +131,7 @@ private fun EditorScreen(
     val surface = animated(theme.surface, "surface")
     val surfaceHigh = animated(theme.surfaceHigh, "surfaceHigh")
     var splitMode by rememberSaveable { mutableStateOf(false) }
+    var presetDialog by remember { mutableStateOf<PresetDialog?>(null) }
 
     ProvideFilterColors(accent, accentMuted, background, surface, surfaceHigh) {
         Box(Modifier.fillMaxSize().background(MilkTheme.colors.background)) {
@@ -143,7 +144,7 @@ private fun EditorScreen(
                     onBack = onBack,
                     onUndo = actions::undo,
                     onRedo = actions::redo,
-                    canReset = state.values != state.filter.defaults(),
+                    canReset = state.values != state.defaults,
                     onReset = actions::resetFilter,
                     onToggleSplit = { splitMode = !splitMode },
                     onExport = onExport,
@@ -193,9 +194,19 @@ private fun EditorScreen(
                 ) {
                     FilterCarousel(
                         filters = state.filters,
-                        selectedId = state.filter.id,
+                        // A saved configuration replaces its base filter as the selected card.
+                        selectedId = if (state.edit.presetId == null) state.filter.id else "",
                         thumbnails = state.filterThumbnails,
                         onSelect = actions::selectFilter,
+                        presets = state.presets,
+                        activePresetId = state.edit.presetId,
+                        presetThumbnails = state.presetThumbnails,
+                        onApplyPreset = actions::applyPreset,
+                        onPresetOptions = { presetDialog = PresetDialog.Options(it) },
+                        onAddPreset = {
+                            val n = state.presets.count { it.filterId == state.filter.id } + 1
+                            presetDialog = PresetDialog.Create("${state.filter.name} $n")
+                        },
                     )
                     Spacer(Modifier.height(MilkTheme.spacing.m))
                     ParamPanel(
@@ -214,6 +225,7 @@ private fun EditorScreen(
                 modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 56.dp),
             )
         }
+        PresetDialogHost(presetDialog, { presetDialog = it }, actions)
     }
 }
 
