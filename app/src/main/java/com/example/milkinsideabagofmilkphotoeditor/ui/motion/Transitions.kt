@@ -11,6 +11,8 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.Composable
@@ -34,6 +36,19 @@ object NavTransitions {
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         fadeOut(MotionTokens.exit(MotionTokens.Duration.SHORT)) +
             scaleOut(MotionTokens.exit(MotionTokens.Duration.MEDIUM), targetScale = 0.94f)
+    }
+
+    /** Back swipe from the screen edge: the finger scrubs this transition. */
+    val predictivePopEnter: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> EnterTransition = {
+        fadeIn(tween(MotionTokens.Duration.MEDIUM, easing = LinearEasing))
+    }
+
+    /**
+     * Fade only. Navigation's default shrinks the screen, which looks detached from the photo
+     * morphing back into its gallery tile on its own. Linear so the fade follows the finger.
+     */
+    val predictivePopExit: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> ExitTransition = {
+        fadeOut(tween(MotionTokens.Duration.MEDIUM, easing = LinearEasing))
     }
 }
 
