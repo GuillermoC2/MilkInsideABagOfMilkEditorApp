@@ -1,6 +1,7 @@
 package com.example.milkinsideabagofmilkphotoeditor.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,11 +10,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterParam
@@ -50,9 +53,19 @@ fun ParamSlider(
         }
     }
     val defaultFraction = param.fraction(param.default)
+    val reset by rememberUpdatedState {
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        onReset()
+    }
 
     Column(modifier.padding(horizontal = MilkTheme.spacing.l)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 2.dp)) {
+        // Double tap on the name/value row (like on the slider) = back to the default value.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { reset() }) }
+                .padding(horizontal = 2.dp),
+        ) {
             Text(param.label, style = MilkTheme.typography.label, color = MilkTheme.colors.content)
             Spacer(Modifier.weight(1f))
             Text(param.format(value), style = MilkTheme.typography.value, color = valueColor)
@@ -70,10 +83,7 @@ fun ParamSlider(
             },
             style = style,
             onDragEnd = onValueChangeFinished,
-            onDoubleTap = {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                onReset()
-            },
+            onDoubleTap = { reset() },
         )
     }
 }
