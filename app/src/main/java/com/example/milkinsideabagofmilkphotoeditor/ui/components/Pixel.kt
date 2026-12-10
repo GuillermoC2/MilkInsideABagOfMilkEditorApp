@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.MilkTheme
 import com.example.milkinsideabagofmilkphotoeditor.ui.theme.PixelUnit
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /*
  * Pixel-art building blocks shared by all components. Everything is drawn on a grid of
@@ -58,7 +59,7 @@ private val Bayer4 = floatArrayOf(0f, 8f, 2f, 10f, 12f, 4f, 14f, 6f, 3f, 11f, 1f
 @Composable
 fun DitherEdge(color: Color, modifier: Modifier = Modifier, rows: Int = 4, pixel: Dp = PixelUnit, flip: Boolean = false) {
     Canvas(modifier.fillMaxWidth().height(pixel * rows)) {
-        val p = pixel.toPx()
+        val p = pixel.roundToPx().coerceAtLeast(1).toFloat()
         val cols = ceil(size.width / p).toInt()
         for (r in 0 until rows) {
             val density = (r + 1f) / (rows + 1f)
@@ -124,8 +125,8 @@ fun DrawScope.drawPixelCircle(
     outline: Color? = null,
 ) {
     val mask = CircleMasks[diameter] ?: error("Unsupported pixel circle diameter $diameter")
-    val left = center.x - diameter * pixel / 2f
-    val top = center.y - diameter * pixel / 2f
+    val left = (center.x - diameter * pixel / 2f).roundToInt().toFloat()
+    val top = (center.y - diameter * pixel / 2f).roundToInt().toFloat()
     fun fill(dx: Float, dy: Float, c: Color) {
         mask.forEachIndexed { y, row ->
             var x = 0

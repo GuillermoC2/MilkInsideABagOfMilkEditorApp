@@ -274,7 +274,7 @@ private fun SplitDivider(photo: FitRect, box: IntSize, split: Float) {
     val left = max(photo.left, 0)
     val rightMargin = max(box.width - photo.right, 0)
     Canvas(Modifier.fillMaxSize()) {
-        val p = PixelUnit.toPx()
+        val p = PixelUnit.roundToPx().coerceAtLeast(1).toFloat()
         // Snap to the UI pixel grid so the divider reads as pixel art.
         val x = ((photo.left + photo.width * split) / p).roundToInt() * p
         val cy = (((top + bottom) / 2f) / p).roundToInt() * p

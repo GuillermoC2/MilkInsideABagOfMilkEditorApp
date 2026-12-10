@@ -111,14 +111,15 @@ fun MilkSlider(
                     onDragCancel = { dragging = false; onEnd() },
                     onHorizontalDrag = { change, dx ->
                         change.consume()
-                        val usable = size.width - THUMB_PIXELS * PixelUnit.toPx()
+                        val usable = size.width - THUMB_PIXELS * PixelUnit.roundToPx().coerceAtLeast(1).toFloat()
                         position = (position + dx / max(usable, 1f)).coerceIn(0f, 1f)
                         onChange(position)
                     },
                 )
             },
     ) {
-        val p = PixelUnit.toPx()
+        // Whole device pixels: fractional sizes antialias the edges of adjacent squares into dark seams.
+        val p = PixelUnit.roundToPx().coerceAtLeast(1).toFloat()
         val th = THUMB_PIXELS * p
         val trackTop = ((size.height - th) / 2f / p).roundToInt() * p
         val trackSize = Size(size.width, th)
