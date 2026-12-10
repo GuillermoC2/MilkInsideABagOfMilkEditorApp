@@ -212,11 +212,15 @@ private fun EditorScreen(
                     ParamPanel(
                         filter = state.filter,
                         values = state.values,
-                        selectedGroup = state.selectedGroup,
-                        onGroupSelected = actions::selectGroup,
+                        tabs = state.tabs,
+                        selectedTab = state.selectedTab,
+                        onTabSelected = actions::selectTab,
                         onValueChange = actions::changeParam,
                         onValueChangeFinished = actions::finishParamChange,
                         onResetParam = actions::resetParam,
+                        aspect = state.edit.aspectRatio,
+                        originalRatio = state.originalRatio,
+                        onAspectSelected = actions::selectAspect,
                     )
                 }
             }

@@ -98,6 +98,14 @@ class ImageLoader(private val context: Context) {
             return Bitmap.createScaledBitmap(bitmap, w, h, true)
         }
 
+        /**
+         * Returns the area [left], [top], [width] x [height] of [bitmap] as a new bitmap; the input is
+         * left untouched. Returns the input itself when the area is the whole image.
+         */
+        fun cropped(bitmap: Bitmap, left: Int, top: Int, width: Int, height: Int): Bitmap =
+            if (left == 0 && top == 0 && width == bitmap.width && height == bitmap.height) bitmap
+            else Bitmap.createBitmap(bitmap, left, top, width, height)
+
         private fun applyOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
             val m = Matrix()
             when (orientation) {

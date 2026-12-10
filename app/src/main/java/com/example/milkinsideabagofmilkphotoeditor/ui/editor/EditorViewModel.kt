@@ -1,5 +1,6 @@
 package com.example.milkinsideabagofmilkphotoeditor.ui.editor
 
+import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
@@ -16,11 +17,12 @@ import com.example.milkinsideabagofmilkphotoeditor.data.project.EditProject
 import com.example.milkinsideabagofmilkphotoeditor.data.project.PhotoImporter
 import com.example.milkinsideabagofmilkphotoeditor.di.AppContainer
 import com.example.milkinsideabagofmilkphotoeditor.filters.library.FilterRegistry
+import com.example.milkinsideabagofmilkphotoeditor.filters.model.AspectRatio
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.EditHistory
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.EditState
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterDefinition
-import com.example.milkinsideabagofmilkphotoeditor.filters.model.ParamGroup
 import com.example.milkinsideabagofmilkphotoeditor.ui.navigation.Destination
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -59,6 +61,10 @@ class EditorViewModel(
     private var project: EditProject? = null
     private var history = EditHistory(_state.value.edit)
     private var saveJob: Job? = null
+    private var thumbnailsJob: Job? = null
+
+    /** Uncropped original, downscaled for the preview; [EditorUiState.preview] is cut from it. */
+    private var source: Bitmap? = null
     private var dirty = false
 
     init {
@@ -74,7 +80,12 @@ class EditorViewModel(
         commit(_state.value.edit.withFilter(filter.id))
     }
 
-    override fun selectGroup(group: ParamGroup) = _state.update { it.copy(selectedGroup = group) }
+    override fun selectTab(tab: EditorTab) = _state.update { it.copy(selectedTab = tab) }
+
+    override fun selectAspect(ratio: AspectRatio) {
+        val edit = _state.value.edit
+        if (edit.aspectRatio != ratio) commit(edit.withAspect(ratio))
+    }
 
     /** Live update while dragging: re-renders but does not create an undo step yet. */
     override fun changeParam(paramId: String, value: Float) {
@@ -142,7 +153,11 @@ class EditorViewModel(
             val s = _state.value
             val result = runCatching {
                 val maxSide = min(PhotoImporter.MAX_IMAGE_SIDE, renderer.maxTextureSize())
-                val full = container.imageLoader.decode(repository.originalFile(projectId), maxSide)
+                val full = cropTo(
+                    container.imageLoader.decode(repository.originalFile(projectId), maxSide),
+                    s.edit.aspectRatio,
+                    recycleSource = true,
+                )
                 val rendered = try {
                     renderer.render(full, s.filter, s.values)
                 } finally {
@@ -175,7 +190,7 @@ class EditorViewModel(
             return
         }
         project = p
-        val preview = runCatching {
+        source = runCatching {
             container.imageLoader.decode(repository.originalFile(projectId), PREVIEW_MAX_SIDE)
         }.getOrElse {
             Log.e(TAG, "Cannot decode original", it)
@@ -185,19 +200,8 @@ class EditorViewModel(
         // Projects may reference a filter that no longer exists: fall back to the default one.
         val edit = p.edit.copy(filterId = FilterRegistry.get(p.edit.filterId).id)
         history = EditHistory(edit)
-        _state.update {
-            val filter = FilterRegistry.get(edit.filterId)
-            it.copy(
-                isLoading = false,
-                preview = preview,
-                imageWidth = preview.width,
-                imageHeight = preview.height,
-                edit = edit,
-                selectedGroup = it.selectedGroup.takeIf { g -> g in filter.groups() } ?: filter.groups().first(),
-            )
-        }
-        renderFilterThumbnails(_state.value.filters)
-        renderPresetThumbnails()
+        _state.update { it.copy(isLoading = false) }
+        show(edit)
     }
 
     private suspend fun observePresets() {
@@ -216,29 +220,54 @@ class EditorViewModel(
 
     private fun commit(edit: EditState) {
         history.push(edit)
-        _state.update { s ->
-            val filter = FilterRegistry.get(edit.filterId)
-            s.copy(
-                edit = edit,
-                canUndo = history.canUndo,
-                canRedo = history.canRedo,
-                selectedGroup = s.selectedGroup.takeIf { it in filter.groups() } ?: filter.groups().first(),
-            )
-        }
+        show(edit)
         scheduleSave()
     }
 
     private fun applyFromHistory(edit: EditState) {
+        show(edit)
+        scheduleSave()
+    }
+
+    /**
+     * Makes [edit] the visible one. When its aspect ratio changes, the preview is re-cropped from
+     * [source] and every carousel thumbnail is re-rendered with the new framing.
+     */
+    private fun show(edit: EditState) {
+        val current = _state.value
+        val reframe = current.preview == null || current.edit.aspectRatio != edit.aspectRatio
+        val preview = if (reframe) source?.let { cropTo(it, edit.aspectRatio) } else current.preview
         _state.update { s ->
-            val filter = FilterRegistry.get(edit.filterId)
+            val tabs = EditorTab.forFilter(FilterRegistry.get(edit.filterId))
             s.copy(
                 edit = edit,
                 canUndo = history.canUndo,
                 canRedo = history.canRedo,
-                selectedGroup = s.selectedGroup.takeIf { it in filter.groups() } ?: filter.groups().first(),
+                selectedTab = s.selectedTab.takeIf { it in tabs } ?: tabs.first(),
+                preview = preview,
+                imageWidth = preview?.width ?: s.imageWidth,
+                imageHeight = preview?.height ?: s.imageHeight,
+                originalRatio = source?.let { it.width.toFloat() / it.height } ?: s.originalRatio,
             )
         }
-        scheduleSave()
+        if (reframe && preview != null) {
+            thumbnailsJob?.cancel()
+            thumbnailsJob = viewModelScope.launch {
+                renderFilterThumbnails(_state.value.filters)
+                renderPresetThumbnails(all = true)
+            }
+        }
+    }
+
+    /**
+     * [bitmap] cropped around its centre to [ratio] (the bitmap itself for the original ratio).
+     * With [recycleSource], [bitmap] is recycled if a new one was created.
+     */
+    private fun cropTo(bitmap: Bitmap, ratio: AspectRatio, recycleSource: Boolean = false): Bitmap {
+        val r = ratio.crop(bitmap.width, bitmap.height)
+        return ImageLoader.cropped(bitmap, r.left, r.top, r.width, r.height).also {
+            if (recycleSource && it !== bitmap) bitmap.recycle()
+        }
     }
 
     private fun scheduleSave() {
@@ -282,7 +311,11 @@ class EditorViewModel(
             val edit = _state.value.edit
             val bitmaps = renderer.renderVariants(small, filters.map { it to edit.valuesFor(it) })
             val images = filters.zip(bitmaps).associate { (f, b) -> f.id to b.asImageBitmap() }
+            // Framing changed while rendering: these show the old crop, a newer render follows.
+            if (_state.value.preview !== preview) return
             _state.update { it.copy(filterThumbnails = it.filterThumbnails + images) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (t: Throwable) {
             Log.e(TAG, "Filter thumbnails failed", t)
         } finally {
@@ -292,13 +325,17 @@ class EditorViewModel(
 
     /**
      * Previews of saved configurations, with their values in this photo's edit (or their saved
-     * values if not used here yet). By default only those without a preview; [onlyId] re-renders one.
+     * values if not used here yet). By default only those without a preview; [onlyId] re-renders
+     * one and [all] every one.
      */
-    private suspend fun renderPresetThumbnails(onlyId: String? = null) {
+    private suspend fun renderPresetThumbnails(onlyId: String? = null, all: Boolean = false) {
         val s = _state.value
         val preview = s.preview ?: return
-        val missing = if (onlyId != null) s.presets.filter { it.id == onlyId }
-        else s.presets.filter { it.id !in s.presetThumbnails }
+        val missing = when {
+            onlyId != null -> s.presets.filter { it.id == onlyId }
+            all -> s.presets
+            else -> s.presets.filter { it.id !in s.presetThumbnails }
+        }
         if (missing.isEmpty()) return
         val small = ImageLoader.scaledCopy(preview, FILTER_THUMB_SIDE)
         try {
@@ -308,10 +345,13 @@ class EditorViewModel(
             }
             val bitmaps = renderer.renderVariants(small, variants)
             val images = missing.zip(bitmaps).associate { (p, b) -> p.id to b.asImageBitmap() }
+            if (_state.value.preview !== preview) return
             _state.update { st ->
                 val ids = st.presets.map { it.id }.toSet()
                 st.copy(presetThumbnails = (st.presetThumbnails + images).filterKeys { it in ids })
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (t: Throwable) {
             Log.e(TAG, "Preset thumbnails failed", t)
         } finally {

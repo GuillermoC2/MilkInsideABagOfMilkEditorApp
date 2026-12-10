@@ -19,7 +19,13 @@ data class EditState(
     val presetId: String? = null,
     /** Values of each saved configuration used in this edit (copied from it when first selected). */
     val valuesByPreset: Map<String, Map<String, Float>> = emptyMap(),
+    /** [AspectRatio.id] of the output crop. */
+    val aspect: String = AspectRatio.ORIGINAL.id,
 ) {
+    val aspectRatio: AspectRatio get() = AspectRatio.fromId(aspect)
+
+    fun withAspect(ratio: AspectRatio): EditState = copy(aspect = ratio.id)
+
     /** Values of the plain filter [filter] (not of any saved configuration). */
     fun valuesFor(filter: FilterDefinition): Map<String, Float> =
         filter.resolve(valuesByFilter[filter.id].orEmpty())

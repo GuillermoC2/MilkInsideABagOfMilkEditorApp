@@ -104,7 +104,9 @@ class FileProjectRepository(
             ?: return emptyList()
         return dirs.mapNotNull { d ->
             val p = readProject(d.name) ?: return@mapNotNull null
-            ProjectSummary(p.id, thumbnailFile(p.id), p.updatedAt, p.width, p.height)
+            // The thumbnail is cropped like the edit, so the grid card takes the cropped proportions.
+            val crop = p.edit.aspectRatio.crop(p.width, p.height)
+            ProjectSummary(p.id, thumbnailFile(p.id), p.updatedAt, crop.width, crop.height)
         }.sortedByDescending { it.updatedAt }
     }
 

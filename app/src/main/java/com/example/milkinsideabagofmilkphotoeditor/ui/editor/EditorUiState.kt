@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import com.example.milkinsideabagofmilkphotoeditor.data.preset.FilterPreset
 import com.example.milkinsideabagofmilkphotoeditor.filters.library.FilterRegistry
+import com.example.milkinsideabagofmilkphotoeditor.filters.model.AspectRatio
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.EditState
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterDefinition
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.ParamGroup
@@ -17,9 +18,11 @@ data class EditorUiState(
     val preview: Bitmap? = null,
     val imageWidth: Int = 0,
     val imageHeight: Int = 0,
+    /** Width / height of the photo before cropping to the aspect ratio. */
+    val originalRatio: Float = 1f,
     val filters: List<FilterDefinition> = FilterRegistry.all,
     val edit: EditState = EditState(FilterRegistry.default.id),
-    val selectedGroup: ParamGroup = ParamGroup.COLOR,
+    val selectedTab: EditorTab = EditorTab.Params(ParamGroup.COLOR),
     val filterThumbnails: Map<String, ImageBitmap> = emptyMap(),
     /** Saved configurations whose filter still exists, in carousel order. */
     val presets: List<FilterPreset> = emptyList(),
@@ -40,12 +43,35 @@ data class EditorUiState(
 
     /** What "reset" goes back to: the saved values of a configuration, else the filter defaults. */
     val defaults: Map<String, Float> = activePreset?.let { filter.resolve(it.values) } ?: filter.defaults()
+
+    /** Tabs of the control panel: the active filter's parameter groups, then framing. */
+    val tabs: List<EditorTab> = EditorTab.forFilter(filter)
+}
+
+/** A tab of the control panel. */
+sealed interface EditorTab {
+    val label: String
+
+    /** Sliders of one parameter group of the active filter. */
+    data class Params(val group: ParamGroup) : EditorTab {
+        override val label: String get() = group.label
+    }
+
+    /** Output aspect ratio (crop). */
+    data object Frame : EditorTab {
+        override val label: String = "Encuadre"
+    }
+
+    companion object {
+        fun forFilter(filter: FilterDefinition): List<EditorTab> = filter.groups().map(::Params) + Frame
+    }
 }
 
 /** User intents of the editor (implemented by [EditorViewModel]; fake it in previews/tests). */
 interface EditorActions {
     fun selectFilter(filter: FilterDefinition)
-    fun selectGroup(group: ParamGroup)
+    fun selectTab(tab: EditorTab)
+    fun selectAspect(ratio: AspectRatio)
     fun changeParam(paramId: String, value: Float)
     fun finishParamChange()
     fun resetParam(paramId: String)

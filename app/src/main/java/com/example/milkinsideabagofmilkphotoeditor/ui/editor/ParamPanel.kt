@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.example.milkinsideabagofmilkphotoeditor.filters.model.AspectRatio
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.FilterDefinition
 import com.example.milkinsideabagofmilkphotoeditor.filters.model.ParamGroup
 import com.example.milkinsideabagofmilkphotoeditor.ui.components.ParamSlider
@@ -47,34 +48,40 @@ import com.example.milkinsideabagofmilkphotoeditor.ui.theme.MilkTheme
 import kotlin.math.roundToInt
 
 /**
- * Slider panel generated from the filter definition: one tab per [ParamGroup] present in the
- * filter and one [ParamSlider] per parameter. No per-filter UI code is needed.
+ * Control panel generated from the filter definition: one tab per [ParamGroup] present in the
+ * filter with one [ParamSlider] per parameter (no per-filter UI code is needed), plus a
+ * framing tab with the aspect ratios.
  */
 @Composable
 fun ParamPanel(
     filter: FilterDefinition,
     values: Map<String, Float>,
-    selectedGroup: ParamGroup,
-    onGroupSelected: (ParamGroup) -> Unit,
+    tabs: List<EditorTab>,
+    selectedTab: EditorTab,
+    onTabSelected: (EditorTab) -> Unit,
     onValueChange: (paramId: String, value: Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     onResetParam: (paramId: String) -> Unit,
+    aspect: AspectRatio,
+    /** Width / height of the uncropped photo, drawn as the "Original" ratio. */
+    originalRatio: Float,
+    onAspectSelected: (AspectRatio) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        GroupTabs(
-            groups = filter.groups(),
-            selected = selectedGroup,
-            onSelect = onGroupSelected,
+        PanelTabs(
+            tabs = tabs,
+            selected = selectedTab,
+            onSelect = onTabSelected,
             modifier = Modifier.fillMaxWidth().padding(horizontal = MilkTheme.spacing.m),
         )
         Spacer(Modifier.height(MilkTheme.spacing.s))
 
         Box(Modifier.fillMaxWidth().height(PANEL_HEIGHT)) {
             AnimatedContent(
-                targetState = selectedGroup,
+                targetState = selectedTab,
                 transitionSpec = {
-                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    val dir = if (tabs.indexOf(targetState) > tabs.indexOf(initialState)) 1 else -1
                     (slideInHorizontally(MotionTokens.enter()) { it / 5 * dir } + fadeIn(MotionTokens.enter()))
                         .togetherWith(
                             slideOutHorizontally(MotionTokens.exit()) { -it / 5 * dir } + fadeOut(MotionTokens.exit())
@@ -82,7 +89,12 @@ fun ParamPanel(
                         .using(SizeTransform(clip = false))
                 },
                 label = "groupContent",
-            ) { group ->
+            ) { tab ->
+                if (tab is EditorTab.Frame) {
+                    AspectPicker(aspect, originalRatio, onAspectSelected, Modifier.fillMaxSize())
+                    return@AnimatedContent
+                }
+                val group = (tab as EditorTab.Params).group
                 Column(
                     verticalArrangement = Arrangement.spacedBy(MilkTheme.spacing.xs),
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -105,14 +117,14 @@ fun ParamPanel(
 
 /** Pixel text tabs with a block indicator (filter's muted colour) that slides to the selected one. */
 @Composable
-private fun GroupTabs(
-    groups: List<ParamGroup>,
-    selected: ParamGroup,
-    onSelect: (ParamGroup) -> Unit,
+private fun PanelTabs(
+    tabs: List<EditorTab>,
+    selected: EditorTab,
+    onSelect: (EditorTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // x / width in px of each tab, measured after layout.
-    val bounds = remember { mutableStateMapOf<ParamGroup, Pair<Float, Float>>() }
+    val bounds = remember { mutableStateMapOf<EditorTab, Pair<Float, Float>>() }
     val target = bounds[selected]
     val x by animateFloatAsState(target?.first ?: 0f, MotionTokens.snappy(), label = "tabX")
     val w by animateFloatAsState(target?.second ?: 0f, MotionTokens.snappy(), label = "tabW")
@@ -130,21 +142,21 @@ private fun GroupTabs(
             )
         }
         Row {
-            groups.forEach { group ->
+            tabs.forEach { tab ->
                 val color by animateColorAsState(
-                    if (group == selected) MilkTheme.colors.content else MilkTheme.colors.contentMuted,
+                    if (tab == selected) MilkTheme.colors.content else MilkTheme.colors.contentMuted,
                     MotionTokens.emphasized(), label = "tabColor",
                 )
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .onPlaced { c -> bounds[group] = c.positionInParent().x to c.size.width.toFloat() }
+                        .onPlaced { c -> bounds[tab] = c.positionInParent().x to c.size.width.toFloat() }
                         .height(TAB_HEIGHT)
                         .clip(MilkTheme.shapes.pill)
-                        .clickable(role = Role.Tab) { onSelect(group) }
+                        .clickable(role = Role.Tab) { onSelect(tab) }
                         .padding(horizontal = 9.dp),
                 ) {
-                    Text(group.label, style = MilkTheme.typography.tab, color = color)
+                    Text(tab.label, style = MilkTheme.typography.tab, color = color)
                 }
             }
         }
