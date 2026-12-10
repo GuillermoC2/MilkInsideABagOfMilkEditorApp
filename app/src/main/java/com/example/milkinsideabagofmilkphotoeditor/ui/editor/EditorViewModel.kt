@@ -269,7 +269,8 @@ class EditorViewModel(
             repository.save(updated, thumb)
             thumb.recycle()
             project = updated
-            dirty = false
+            // Only clean if nothing changed while saving; otherwise a later save is still pending.
+            if (_state.value.edit == s.edit) dirty = false
         }.onFailure { Log.e(TAG, "Autosave failed", it) }
     }
 
