@@ -17,3 +17,8 @@ local.properties
 
 # Reference images (kept locally, not versioned)
 /references/
+
+# Release signing (keystore lives outside the repo)
+keystore.properties
+*.jks
+*.keystore
