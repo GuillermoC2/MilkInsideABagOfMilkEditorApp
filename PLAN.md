@@ -50,7 +50,7 @@ Botones con variantes predefinidas de cada look, inspirados en las distintas ref
 ### 3. Interfaz
 - Rediseño de la galería (Home) al nivel del editor: estado vacío ilustrado en pixel-art,
   borrar sin diálogo con deshacer.
-- **Icono de la app**: sigue siendo el de la plantilla de Android Studio → icono pixel propio.
+- ~~**Icono de la app**: sigue siendo el de la plantilla de Android Studio → icono pixel propio.~~ ✅ hecho
 - Zoom con pellizco en la preview.
 - Elegir formato al exportar (PNG/JPEG) y opción de **compartir** directamente.
 - Más transiciones y microanimaciones (abrir foto, exportar, deshacer).
